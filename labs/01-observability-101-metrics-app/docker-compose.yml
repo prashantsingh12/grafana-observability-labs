@@ -1,0 +1,16 @@
+services:
+  app:
+    build: .
+    container_name: lab01-orders-api
+    ports:
+      - "8000:8000"
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    container_name: lab01-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - app
