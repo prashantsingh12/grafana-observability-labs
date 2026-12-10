@@ -1,4 +1,5 @@
 global:
+  # 5s is used for instant feedback in this local demo; use 15s-30s in production to control CPU & TSDB storage.
   scrape_interval: 5s
   evaluation_interval: 5s
 

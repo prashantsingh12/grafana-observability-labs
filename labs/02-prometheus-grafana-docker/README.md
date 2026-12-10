@@ -37,3 +37,9 @@ python traffic.py --count 0
 ```bash
 docker compose down
 ```
+
+## Moving This Stack to Production
+
+1. **Scrape & rate intervals:** Raise `scrape_interval` and `evaluation_interval` from `5s` (demo-only) to `15s`–`30s` and switch panel queries to `$__rate_interval` so graphs stay accurate and storage/CPU remain bounded.
+2. **Version-controlled UIDs & alerts:** Keep datasource `uid: prometheus`, dashboard `"uid": "orders-golden-signals"`, and Grafana alert rule YAML files under Git alongside `docker-compose.yml`.
+3. **Security & retention:** Disable `GF_AUTH_ANONYMOUS_ENABLED=true` in Grafana and configure TSDB retention (`--storage.tsdb.retention.time`) on Prometheus.

@@ -29,23 +29,36 @@ Then open:
 
 ---
 
-## Progressive 16-Lab Curriculum
+## Production-Ready Lab Standards
+
+Every lab is built so a first-time learner can clone and run it locally with zero friction while following production hygiene:
+- **Pinned UIDs & Git-controlled provisioning:** Datasources, dashboards, and alert rules live in Git alongside `docker-compose.yml` with fixed `uid` values.
+- **Demo vs. production intervals documented:** Lab 01–02 use a fast `5s` scrape interval only for instant local demo feedback; Lab 03+ standardizes on **`15s`** (production teams use `15s`–`30s`) and portable `$__rate_interval` queries.
+- **No paid keys required:** All labs — including Module 5 (LLM & AI Observability) — run with open-source simulators and optional local/cloud integrations.
+
+---
+
+## Progressive 20-Lab Curriculum (5 Modules)
 
 | # | Phase | Difficulty | Lab Folder | Status |
 |---|---|---|---|---|
-| 01 | Foundations: Metrics & Dashboards | Beginner | [01-observability-101-metrics-app](labs/01-observability-101-metrics-app) | Ready |
-| 02 | Foundations: Metrics & Dashboards | Beginner | [02-prometheus-grafana-docker](labs/02-prometheus-grafana-docker) | Ready |
-| 03 | Foundations: Metrics & Dashboards | Beginner | `03-promql-essentials-traffic-lab` | Upcoming |
-| 04 | Foundations: Metrics & Dashboards | Beginner | `04-host-container-monitoring` | Upcoming |
-| 05 | Logs & Alerting | Beginner-Intermediate | `05-structured-logs-loki-alloy` | Upcoming |
-| 06 | Logs & Alerting | Beginner-Intermediate | `06-logql-hands-on-debugging` | Upcoming |
-| 07 | Logs & Alerting | Beginner-Intermediate | `07-alerting-without-noise` | Upcoming |
-| 08 | Logs & Alerting | Beginner-Intermediate | `08-metrics-to-logs-correlation` | Upcoming |
-| 09 | Distributed Tracing & OpenTelemetry | Intermediate | `09-opentelemetry-two-service-tracing` | Upcoming |
-| 10 | Distributed Tracing & OpenTelemetry | Intermediate | `10-grafana-tempo-traceql` | Upcoming |
-| 11 | Distributed Tracing & OpenTelemetry | Intermediate | `11-full-lgtm-exemplars-correlation` | Upcoming |
-| 12 | Distributed Tracing & OpenTelemetry | Intermediate | `12-grafana-alloy-unified-collector` | Upcoming |
-| 13 | Production & Interview Scenarios | Production | `13-slos-slis-error-budgets` | Upcoming |
-| 14 | Production & Interview Scenarios | Production | `14-high-cardinality-recording-rules` | Upcoming |
-| 15 | Production & Interview Scenarios | Production | `15-k6-load-testing-live-dashboards` | Upcoming |
-| 16 | Production & Interview Scenarios | Production | `16-dashboards-as-code-gitops` | Upcoming |
+| 01 | Module 1: Metrics & Dashboards | Beginner | [01-observability-101-metrics-app](labs/01-observability-101-metrics-app) | Ready |
+| 02 | Module 1: Metrics & Dashboards | Beginner | [02-prometheus-grafana-docker](labs/02-prometheus-grafana-docker) | Ready |
+| 03 | Module 1: Metrics & Dashboards | Beginner | `03-promql-essentials-traffic-lab` | Upcoming |
+| 04 | Module 1: Metrics & Dashboards | Beginner | `04-host-container-monitoring` | Upcoming |
+| 05 | Module 2: Logs & Alerting | Beginner-Intermediate | `05-structured-logs-loki-alloy` | Upcoming |
+| 06 | Module 2: Logs & Alerting | Beginner-Intermediate | `06-logql-hands-on-debugging` | Upcoming |
+| 07 | Module 2: Logs & Alerting | Beginner-Intermediate | `07-alerting-without-noise` | Upcoming |
+| 08 | Module 2: Logs & Alerting | Beginner-Intermediate | `08-metrics-to-logs-correlation` | Upcoming |
+| 09 | Module 3: Tracing & OpenTelemetry | Intermediate | `09-opentelemetry-two-service-tracing` | Upcoming |
+| 10 | Module 3: Tracing & OpenTelemetry | Intermediate | `10-grafana-tempo-traceql` | Upcoming |
+| 11 | Module 3: Tracing & OpenTelemetry | Intermediate | `11-full-lgtm-exemplars-correlation` | Upcoming |
+| 12 | Module 3: Tracing & OpenTelemetry | Intermediate | `12-grafana-alloy-unified-collector` | Upcoming |
+| 13 | Module 4: Production SRE & GitOps | Production | `13-slos-slis-error-budgets` | Upcoming |
+| 14 | Module 4: Production SRE & GitOps | Production | `14-high-cardinality-recording-rules` | Upcoming |
+| 15 | Module 4: Production SRE & GitOps | Production | `15-k6-load-testing-live-dashboards` | Upcoming |
+| 16 | Module 4: Production SRE & GitOps | Production | `16-dashboards-as-code-gitops` | Upcoming |
+| 17 | Module 5: LLM & AI Observability | Production | `17-llm-metrics-ttft-cost-grafana` | Upcoming |
+| 18 | Module 5: LLM & AI Observability | Production | `18-llm-tracing-rag-otel-tempo` | Upcoming |
+| 19 | Module 5: LLM & AI Observability | Production | `19-llm-logs-pii-redaction-loki` | Upcoming |
+| 20 | Module 5: LLM & AI Observability | Production | `20-litellm-gateway-grafana-alerts` | Upcoming |
