@@ -34,7 +34,7 @@ Then open:
 | # | Phase | Difficulty | Lab Folder | Status |
 |---|---|---|---|---|
 | 01 | Foundations: Metrics & Dashboards | Beginner | [01-observability-101-metrics-app](labs/01-observability-101-metrics-app) | Ready |
-| 02 | Foundations: Metrics & Dashboards | Beginner | `02-prometheus-grafana-docker` | Upcoming |
+| 02 | Foundations: Metrics & Dashboards | Beginner | [02-prometheus-grafana-docker](labs/02-prometheus-grafana-docker) | Ready |
 | 03 | Foundations: Metrics & Dashboards | Beginner | `03-promql-essentials-traffic-lab` | Upcoming |
 | 04 | Foundations: Metrics & Dashboards | Beginner | `04-host-container-monitoring` | Upcoming |
 | 05 | Logs & Alerting | Beginner-Intermediate | `05-structured-logs-loki-alloy` | Upcoming |
