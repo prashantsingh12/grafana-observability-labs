@@ -45,7 +45,7 @@ Every lab is built so a first-time learner can clone and run it locally with zer
 | 01 | Module 1: Metrics & Dashboards | Beginner | [01-observability-101-metrics-app](labs/01-observability-101-metrics-app) | Ready |
 | 02 | Module 1: Metrics & Dashboards | Beginner | [02-prometheus-grafana-docker](labs/02-prometheus-grafana-docker) | Ready |
 | 03 | Module 1: Metrics & Dashboards | Beginner | [03-promql-essentials-traffic-lab](labs/03-promql-essentials-traffic-lab) | Ready |
-| 04 | Module 1: Metrics & Dashboards | Beginner | `04-host-container-monitoring` | Upcoming |
+| 04 | Module 1: Metrics & Dashboards | Beginner | [04-host-container-monitoring](labs/04-host-container-monitoring) | Ready |
 | 05 | Module 2: Logs & Alerting | Beginner-Intermediate | `05-structured-logs-loki-alloy` | Upcoming |
 | 06 | Module 2: Logs & Alerting | Beginner-Intermediate | `06-logql-hands-on-debugging` | Upcoming |
 | 07 | Module 2: Logs & Alerting | Beginner-Intermediate | `07-alerting-without-noise` | Upcoming |
