@@ -1,0 +1,41 @@
+// Discover log files written by the orders-api container
+local.file_match "orders_logs" {
+  path_targets = [{"__path__" = "/var/log/orders-api/*.log"}]
+  sync_period  = "5s"
+}
+
+// Tail new lines as they are appended and forward them to processing
+loki.source.file "orders_api" {
+  targets    = local.file_match.orders_logs.targets
+  forward_to = [loki.process.parse_json.receiver]
+}
+
+// Extract only low-cardinality fields as Loki index labels.
+// NEVER promote high-cardinality fields like request_id or user_id into labels —
+// doing so creates a new Loki stream per user/request and explodes index memory.
+loki.process "parse_json" {
+  stage.json {
+    expressions = {
+      level   = "level",
+      service = "service",
+      env     = "env",
+    }
+  }
+
+  stage.labels {
+    values = {
+      level   = "",
+      service = "",
+      env     = "",
+    }
+  }
+
+  forward_to = [loki.write.local_loki.receiver]
+}
+
+// Ship processed log streams to Loki's HTTP push API
+loki.write "local_loki" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
