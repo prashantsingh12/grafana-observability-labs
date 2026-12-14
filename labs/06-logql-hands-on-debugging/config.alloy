@@ -1,0 +1,41 @@
+// Discover log files written by the orders-api container
+local.file_match "orders_logs" {
+  path_targets = [{"__path__" = "/var/log/orders-api/*.log"}]
+  sync_period  = "5s"
+}
+
+// Tail appended JSON lines and send them into the processing stage
+loki.source.file "orders_api" {
+  targets    = local.file_match.orders_logs.targets
+  forward_to = [loki.process.parse_json.receiver]
+}
+
+// Keep Loki index labels strictly low-cardinality (service, env, level).
+// High-cardinality fields like request_id, user_id, error_code, and latency_ms
+// stay inside the JSON body so LogQL can parse them on demand with `| json`.
+loki.process "parse_json" {
+  stage.json {
+    expressions = {
+      level   = "level",
+      service = "service",
+      env     = "env",
+    }
+  }
+
+  stage.labels {
+    values = {
+      level   = "",
+      service = "",
+      env     = "",
+    }
+  }
+
+  forward_to = [loki.write.local_loki.receiver]
+}
+
+// Ship processed log streams to Loki's push API
+loki.write "local_loki" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
