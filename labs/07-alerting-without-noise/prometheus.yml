@@ -1,0 +1,11 @@
+global:
+  # 15s is a production baseline (controls CPU load and TSDB growth; use 15s-30s in production).
+  # Pair with $__rate_interval (or [1m]+) in Grafana queries and alert rules.
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: "orders_api"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets: ["app:8000"]
