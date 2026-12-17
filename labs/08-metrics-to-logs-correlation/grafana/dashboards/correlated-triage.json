@@ -1,0 +1,98 @@
+{
+  "uid": "metrics-logs-correlation-lab08",
+  "title": "Lab 08 — Metrics-to-Logs Correlation",
+  "tags": ["observability", "correlation", "prometheus", "loki", "lab08"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "HTTP 5xx Error Rate (%) by Service (Click Spike -> Loki Logs)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * sum by (service, env) (rate(http_requests_total{status=~\"5..\"}[$__rate_interval])) / clamp_min(sum by (service, env) (rate(http_requests_total[$__rate_interval])), 0.001)",
+          "legendFormat": "{{service}} ({{env}})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "links": [
+            {
+              "title": "Inspect ERROR Logs in Loki Explore",
+              "url": "/explore?schemaVersion=1&panes={\"a\":{\"datasource\":\"loki\",\"queries\":[{\"refId\":\"A\",\"expr\":\"{service=\\\"${__field.labels.service}\\\", env=\\\"${__field.labels.env}\\\", level=\\\"ERROR\\\"} | json\",\"datasource\":{\"type\":\"loki\",\"uid\":\"loki\"}}],\"range\":{\"from\":\"${__from}\",\"to\":\"${__to}\"}}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "p95 Latency by Route (s)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, route, service) (rate(http_request_duration_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{route}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "ERROR Log Rate by Error Code",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (error_code) (rate({service=\"checkout-api\", env=\"local\", level=\"ERROR\"} | json | error_code != \"\" [$__interval]))",
+          "legendFormat": "{{error_code}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "logs",
+      "title": "Correlated ERROR Logs (checkout-api)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "options": {
+        "showTime": true,
+        "showLabels": true,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service=\"checkout-api\", env=\"local\", level=\"ERROR\"} | json"
+        }
+      ]
+    }
+  ]
+}

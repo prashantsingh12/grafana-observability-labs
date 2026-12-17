@@ -49,7 +49,7 @@ Every lab is built so a first-time learner can clone and run it locally with zer
 | 05 | Module 2: Logs & Alerting | Beginner-Intermediate | [05-structured-logs-loki-alloy](labs/05-structured-logs-loki-alloy) | Ready |
 | 06 | Module 2: Logs & Alerting | Beginner-Intermediate | [06-logql-hands-on-debugging](labs/06-logql-hands-on-debugging) | Ready |
 | 07 | Module 2: Logs & Alerting | Beginner-Intermediate | [07-alerting-without-noise](labs/07-alerting-without-noise) | Ready |
-| 08 | Module 2: Logs & Alerting | Beginner-Intermediate | `08-metrics-to-logs-correlation` | Upcoming |
+| 08 | Module 2: Logs & Alerting | Beginner-Intermediate | [08-metrics-to-logs-correlation](labs/08-metrics-to-logs-correlation) | Ready |
 | 09 | Module 3: Tracing & OpenTelemetry | Intermediate | `09-opentelemetry-two-service-tracing` | Upcoming |
 | 10 | Module 3: Tracing & OpenTelemetry | Intermediate | `10-grafana-tempo-traceql` | Upcoming |
 | 11 | Module 3: Tracing & OpenTelemetry | Intermediate | `11-full-lgtm-exemplars-correlation` | Upcoming |

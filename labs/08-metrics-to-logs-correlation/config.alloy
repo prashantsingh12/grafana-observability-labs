@@ -1,0 +1,37 @@
+local.file_match "checkout_logs" {
+  path_targets = [{"__path__" = "/var/log/checkout-api/*.log"}]
+  sync_period  = "5s"
+}
+
+loki.source.file "checkout_api" {
+  targets    = local.file_match.checkout_logs.targets
+  forward_to = [loki.process.parse_json.receiver]
+}
+
+// Extract bounded fields and set them as labels for Loki to index.
+// Matches Prometheus labels (service + env) for instant metrics-to-logs pivots.
+loki.process "parse_json" {
+  stage.json {
+    expressions = {
+      service = "service",
+      env     = "env",
+      level   = "level",
+    }
+  }
+
+  stage.labels {
+    values = {
+      service = "",
+      env     = "",
+      level   = "",
+    }
+  }
+
+  forward_to = [loki.write.local_loki.receiver]
+}
+
+loki.write "local_loki" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
