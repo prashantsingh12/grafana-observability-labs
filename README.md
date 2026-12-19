@@ -51,7 +51,7 @@ Every lab is built so a first-time learner can clone and run it locally with zer
 | 07 | Module 2: Logs & Alerting | Beginner-Intermediate | [07-alerting-without-noise](labs/07-alerting-without-noise) | Ready |
 | 08 | Module 2: Logs & Alerting | Beginner-Intermediate | [08-metrics-to-logs-correlation](labs/08-metrics-to-logs-correlation) | Ready |
 | 09 | Module 3: Tracing & OpenTelemetry | Intermediate | [09-opentelemetry-two-service-tracing](labs/09-opentelemetry-two-service-tracing) | Ready |
-| 10 | Module 3: Tracing & OpenTelemetry | Intermediate | `10-grafana-tempo-traceql` | Upcoming |
+| 10 | Module 3: Tracing & OpenTelemetry | Intermediate | [10-grafana-tempo-traceql](labs/10-grafana-tempo-traceql) | Ready |
 | 11 | Module 3: Tracing & OpenTelemetry | Intermediate | `11-full-lgtm-exemplars-correlation` | Upcoming |
 | 12 | Module 3: Tracing & OpenTelemetry | Intermediate | `12-grafana-alloy-unified-collector` | Upcoming |
 | 13 | Module 4: Production SRE & GitOps | Production | `13-slos-slis-error-budgets` | Upcoming |
