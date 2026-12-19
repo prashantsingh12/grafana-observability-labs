@@ -1,6 +1,7 @@
+import asyncio
 import os
 import random
-import time
+from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query
@@ -34,7 +35,13 @@ tracer = trace.get_tracer(__name__)
 # Automatically injects W3C traceparent headers on outgoing httpx calls.
 HTTPXClientInstrumentor().instrument()
 
-app = FastAPI(title="Lab 09 - Orders Gateway")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    yield
+    tracer_provider.shutdown()
+
+
+app = FastAPI(title="Lab 09 - Orders Gateway", lifespan=lifespan)
 FastAPIInstrumentor.instrument_app(app)
 
 
@@ -61,7 +68,7 @@ async def get_order(
         span.set_attribute("order.id", order_id)
         span.set_attribute("order.region", region)
         span.set_attribute("order.slow_mode", slow)
-        time.sleep(random.uniform(0.015, 0.035))
+        await asyncio.sleep(random.uniform(0.015, 0.035))
 
     trace_id = _current_trace_id()
     async with httpx.AsyncClient(timeout=5.0) as client:

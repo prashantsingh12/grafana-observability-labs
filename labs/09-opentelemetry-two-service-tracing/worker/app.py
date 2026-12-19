@@ -1,6 +1,7 @@
 import os
 import random
 import time
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
 from opentelemetry import trace
@@ -29,7 +30,13 @@ tracer_provider.add_span_processor(
 trace.set_tracer_provider(tracer_provider)
 tracer = trace.get_tracer(__name__)
 
-app = FastAPI(title="Lab 09 - Inventory Worker")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    yield
+    tracer_provider.shutdown()
+
+
+app = FastAPI(title="Lab 09 - Inventory Worker", lifespan=lifespan)
 # Automatically extracts incoming W3C traceparent headers from requests.
 FastAPIInstrumentor.instrument_app(app)
 
