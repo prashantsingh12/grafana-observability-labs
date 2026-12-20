@@ -1,0 +1,17 @@
+global:
+  # Production baseline (15s-30s) paired with $__rate_interval in Grafana queries.
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: "payments_api"
+    # Negotiate OpenMetrics 1.0 first so Prometheus scrapes exemplar trace_ids.
+    scrape_protocols:
+      - OpenMetricsText1.0.0
+      - OpenMetricsText0.0.1
+      - PrometheusText0.0.4
+    static_configs:
+      - targets: ["app:8000"]
+        labels:
+          service: "payments-api"
+          env: "local"
