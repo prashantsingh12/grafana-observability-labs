@@ -1,0 +1,6 @@
+global:
+  # Grafana Alloy scrapes app:8000 and pushes metrics via remote_write.
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs: []

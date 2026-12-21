@@ -1,0 +1,139 @@
+// Grafana Alloy Unified Pipeline: Metrics + Logs + Tail-Sampled Traces
+
+// ---------------------------------------------------------------------------
+// 1. METRICS: Scrape OpenMetrics (/metrics) every 15s -> Prometheus remote_write
+// ---------------------------------------------------------------------------
+prometheus.scrape "orders_api" {
+  targets = [
+    {
+      "__address__" = "app:8000",
+      "service"     = "orders-api",
+      "env"         = "local",
+    },
+  ]
+  // Production baseline (15s-30s) paired with $__rate_interval in Grafana queries.
+  scrape_interval = "15s"
+  scrape_protocols = [
+    "OpenMetricsText1.0.0",
+    "OpenMetricsText0.0.1",
+    "PrometheusText0.0.4",
+  ]
+  forward_to = [prometheus.remote_write.local_prom.receiver]
+}
+
+prometheus.remote_write "local_prom" {
+  endpoint {
+    url            = "http://prometheus:9090/api/v1/write"
+    send_exemplars = true
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 2. LOGS: Tail JSON logs, attach bounded labels for Loki to index -> Loki
+// ---------------------------------------------------------------------------
+local.file_match "orders_logs" {
+  path_targets = [{"__path__" = "/var/log/orders-api/*.log"}]
+  sync_period  = "5s"
+}
+
+loki.source.file "orders_api" {
+  targets    = local.file_match.orders_logs.targets
+  forward_to = [loki.process.parse_json.receiver]
+}
+
+// Keep only bounded fields as stream labels; never index trace_id or span_id.
+loki.process "parse_json" {
+  stage.json {
+    expressions = {
+      service = "service",
+      env     = "env",
+      level   = "level",
+    }
+  }
+
+  stage.labels {
+    values = {
+      service = "",
+      env     = "",
+      level   = "",
+    }
+  }
+
+  forward_to = [loki.write.local_loki.receiver]
+}
+
+loki.write "local_loki" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 3. TRACES: OTLP Receive -> Tail Sampling -> Batch -> Tempo
+// ---------------------------------------------------------------------------
+otelcol.receiver.otlp "default" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+
+  output {
+    traces = [otelcol.processor.tail_sampling.policies.input]
+  }
+}
+
+// IMPORTANT: Always place tail_sampling BEFORE batch so Alloy sees complete traces.
+otelcol.processor.tail_sampling "policies" {
+  // 5s keeps local demos snappy; production typically uses 10s-30s.
+  decision_wait               = "5s"
+  num_traces                  = 50000
+  expected_new_traces_per_sec = 50
+
+  // Policy 1: Keep 100% of error traces.
+  policy {
+    name = "errors-100pct"
+    type = "status_code"
+    status_code {
+      status_codes = ["ERROR"]
+    }
+  }
+
+  // Policy 2: Keep 100% of slow traces (>= 500ms).
+  policy {
+    name = "slow-100pct"
+    type = "latency"
+    latency {
+      threshold_ms = 500
+    }
+  }
+
+  // Policy 3: Sample down fast, healthy traffic to 10%.
+  policy {
+    name = "fast-10pct"
+    type = "probabilistic"
+    probabilistic {
+      sampling_percentage = 10.0
+    }
+  }
+
+  output {
+    traces = [otelcol.processor.batch.default.input]
+  }
+}
+
+otelcol.processor.batch "default" {
+  output {
+    traces = [otelcol.exporter.otlp.tempo.input]
+  }
+}
+
+otelcol.exporter.otlp "tempo" {
+  client {
+    endpoint = "tempo:4317"
+    tls {
+      insecure = true
+    }
+  }
+}

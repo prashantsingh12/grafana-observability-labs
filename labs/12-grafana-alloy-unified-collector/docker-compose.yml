@@ -1,0 +1,89 @@
+volumes:
+  app-logs:
+  loki-data:
+  tempo-data:
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    container_name: lab12-prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--web.enable-remote-write-receiver"
+      - "--enable-feature=exemplar-storage"
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  loki:
+    image: grafana/loki:3.3.2
+    container_name: lab12-loki
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki-data:/loki
+
+  tempo:
+    image: grafana/tempo:2.7.1
+    container_name: lab12-tempo
+    command: ["-config.file=/etc/tempo.yaml"]
+    ports:
+      # Only expose Tempo's query port; Alloy owns host OTLP ports 4317/4318.
+      - "3200:3200"
+    volumes:
+      - ./tempo.yml:/etc/tempo.yaml:ro
+      - tempo-data:/var/tempo
+
+  alloy:
+    image: grafana/alloy:v1.5.1
+    container_name: lab12-alloy
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    ports:
+      - "12345:12345"
+      - "4317:4317"
+      - "4318:4318"
+    volumes:
+      - ./config.alloy:/etc/alloy/config.alloy:ro
+      - app-logs:/var/log/orders-api:ro
+    depends_on:
+      - prometheus
+      - loki
+      - tempo
+
+  app:
+    build: ./app
+    container_name: lab12-orders-api
+    environment:
+      - OTEL_SERVICE_NAME=orders-api
+      - APP_ENV=local
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318
+      - LOG_FILE=/var/log/orders-api/app.log
+    ports:
+      - "8000:8000"
+    volumes:
+      - app-logs:/var/log/orders-api
+    depends_on:
+      - alloy
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: lab12-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+      - loki
+      - tempo
