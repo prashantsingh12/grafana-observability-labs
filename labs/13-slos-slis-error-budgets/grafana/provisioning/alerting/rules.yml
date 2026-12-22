@@ -1,0 +1,107 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: checkout-slo-burn-alerts
+    folder: Observability Labs
+    interval: 30s
+    rules:
+      - uid: lab13-slo-fast-burn
+        title: CheckoutSLOFastBurnCritical
+        condition: C
+        for: 1m
+        noDataState: OK
+        execErrState: OK
+        labels:
+          severity: critical
+          service: checkout-api
+          slo: availability-99-9
+        annotations:
+          summary: "99.9% SLO fast burn (>14.4x) on checkout-api"
+          description: "Both 1h and 5m burn rates exceed 14.4x (2% of a 30-day error budget consumed in 1 hour; full exhaustion in ~50 hours)."
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: '((slo:burn_rate:1h > 14.4) and (slo:burn_rate:5m > 14.4)) or vector(0)'
+              instant: true
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    params:
+                      - 0
+                    type: gt
+                  operator:
+                    type: and
+
+      - uid: lab13-slo-slow-burn
+        title: CheckoutSLOSlowBurnWarning
+        condition: C
+        for: 2m
+        noDataState: OK
+        execErrState: OK
+        labels:
+          severity: warning
+          service: checkout-api
+          slo: availability-99-9
+        annotations:
+          summary: "99.9% SLO slow burn (>6x) on checkout-api"
+          description: "Both 6h and 30m burn rates exceed 6x (5% of a 30-day error budget consumed in 6 hours; ticket-worthy, not a 3 AM page)."
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: '((slo:burn_rate:6h > 6) and (slo:burn_rate:30m > 6)) or vector(0)'
+              instant: true
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    params:
+                      - 0
+                    type: gt
+                  operator:
+                    type: and

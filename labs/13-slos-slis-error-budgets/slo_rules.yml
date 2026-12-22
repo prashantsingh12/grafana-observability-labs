@@ -1,0 +1,37 @@
+groups:
+  - name: checkout_slo_recording_rules
+    interval: 15s
+    rules:
+      # SLI: HTTP 5xx error ratios across multi-window burn-rate horizons.
+      # `or vector(0)` guarantees 0% errors (not No Data) on a healthy service.
+      - record: sli:http_error_ratio:rate5m
+        expr: (sum(rate(checkout_requests_total{status=~"5.."}[5m])) or vector(0)) / clamp_min(sum(rate(checkout_requests_total[5m])), 1e-9)
+
+      - record: sli:http_error_ratio:rate30m
+        expr: (sum(rate(checkout_requests_total{status=~"5.."}[30m])) or vector(0)) / clamp_min(sum(rate(checkout_requests_total[30m])), 1e-9)
+
+      - record: sli:http_error_ratio:rate1h
+        expr: (sum(rate(checkout_requests_total{status=~"5.."}[1h])) or vector(0)) / clamp_min(sum(rate(checkout_requests_total[1h])), 1e-9)
+
+      - record: sli:http_error_ratio:rate6h
+        expr: (sum(rate(checkout_requests_total{status=~"5.."}[6h])) or vector(0)) / clamp_min(sum(rate(checkout_requests_total[6h])), 1e-9)
+
+      # Burn rate relative to a 99.9% availability SLO (error budget = 1 - 0.999 = 0.001).
+      - record: slo:burn_rate:5m
+        expr: sli:http_error_ratio:rate5m / 0.001
+
+      - record: slo:burn_rate:30m
+        expr: sli:http_error_ratio:rate30m / 0.001
+
+      - record: slo:burn_rate:1h
+        expr: sli:http_error_ratio:rate1h / 0.001
+
+      - record: slo:burn_rate:6h
+        expr: sli:http_error_ratio:rate6h / 0.001
+
+      # Availability & remaining error budget over 1h (use [30d] in production).
+      - record: slo:availability_1h:ratio
+        expr: 1 - sli:http_error_ratio:rate1h
+
+      - record: slo:error_budget_remaining_1h:ratio
+        expr: clamp_min(1 - (sli:http_error_ratio:rate1h / 0.001), 0)
