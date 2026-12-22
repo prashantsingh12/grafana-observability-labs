@@ -17,7 +17,7 @@
       },
       "id": 1,
       "options": {
-        "content": "### Lab 13 Quick Guide: 99.9% Availability SLO (0.1% Error Budget)\n1. Baseline: `python traffic.py --mode healthy --duration 60` (SLI stays at **100%**).\n2. Trigger Fast Burn (~50x): `python traffic.py --mode burn --error-rate 0.05 --duration 180` -> watches **CheckoutSLOFastBurnCritical** fire.\n3. Recover: `python traffic.py --mode recover --duration 120` -> short `[5m]` burn drops and alert auto-resolves.",
+        "content": "### Lab 13 Quick Guide: 99.9% Availability SLO (0.1% Error Budget)\n1. Baseline: `python traffic.py --mode healthy --duration 60` (SLI stays at **100%**).\n2. Trigger Fast Burn (~50x): `python traffic.py --mode burn --error-rate 0.05 --duration 180` -> watches **CheckoutSLOFastBurnCritical** fire.\n3. Recover: `python traffic.py --mode recover --duration 360` -> short `[5m]` burn drops and alert auto-resolves.",
         "mode": "markdown"
       },
       "title": "Lab 13 Quick Guide",

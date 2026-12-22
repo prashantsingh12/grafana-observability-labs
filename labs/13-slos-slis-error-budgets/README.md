@@ -27,7 +27,7 @@ python traffic.py --mode healthy --duration 60
 python traffic.py --mode burn --error-rate 0.05 --duration 180
 
 # 3. Reset errors to 0% (5m window drops and alert auto-resolves)
-python traffic.py --mode recover --duration 120
+python traffic.py --mode recover --duration 360
 ```
 
 ## Verify in Grafana & Prometheus
