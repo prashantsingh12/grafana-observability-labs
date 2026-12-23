@@ -29,7 +29,9 @@ BAD_REQUESTS = Counter(
     ["route", "status", "user_id", "request_id"],
 )
 
-MAX_BAD_SERIES = 5000
+# Python's Counter exports both _total and _created series, so 4,000 label sets ~= 8,000 samples
+# (stays cleanly below Prometheus's per-scrape sample_limit: 10000).
+MAX_BAD_SERIES = 4000
 _state = {"bad_metrics_enabled": True, "bad_series_created": 0}
 
 # Pre-initialize clean series so queries return real numbers from scrape #1.

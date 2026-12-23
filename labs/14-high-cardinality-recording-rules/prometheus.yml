@@ -12,7 +12,8 @@ scrape_configs:
       - targets: ["localhost:9090"]
 
   - job_name: "cardinality_api"
-    # TSDB circuit breaker: stops runaway series from exhausting Prometheus memory.
+    # Per-scrape post-relabeling circuit breaker: fails the entire scrape if exceeded.
+    # Always monitor up == 0 and scrape_samples_post_metric_relabeling alongside it.
     sample_limit: 10000
     static_configs:
       - targets: ["app:8000"]
@@ -21,11 +22,11 @@ scrape_configs:
           env: "local"
 
     # Emergency circuit breaker: uncomment below and POST http://127.0.0.1:9090/-/reload
-    # to stop ingesting api_requests_bad_total while fixing instrumentation at the source.
+    # to stop ingesting both api_requests_bad_total AND Python's auto-exported _created series.
     # NOTE: Use action: drop (NOT labeldrop on user_id/request_id, which collapses distinct
     # series into duplicate-sample collisions that Prometheus rejects on scrape!).
     #
     # metric_relabel_configs:
     #   - source_labels: [__name__]
-    #     regex: "api_requests_bad_total"
+    #     regex: "api_requests_bad_(total|created)"
     #     action: drop

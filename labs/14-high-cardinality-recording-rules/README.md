@@ -1,6 +1,6 @@
 # Lab 14: Fixing High Cardinality in Prometheus & Grafana with Recording Rules
 
-Trigger a **safe, capped high-cardinality explosion** (`user_id` + `request_id` labels on `api_requests_bad_total`, capped at `5,000` series), inspect the impact in **Prometheus `/tsdb-status`** and **Grafana**, stop ingestion safely with **`metric_relabel_configs` (`action: drop`)**, and precompute fast dashboard queries with **recording rules** (`recording_rules.yml`).
+Trigger a **safe, capped high-cardinality explosion** (`user_id` + `request_id` labels on `api_requests_bad_total`, capped at `4,000` label sets ≈ `8,000` series including Python's `_created` series), inspect the impact in **Prometheus `/tsdb-status`** and **Grafana**, stop ingestion safely with **`metric_relabel_configs` (`action: drop`)**, and precompute fast dashboard queries with **recording rules** (`recording_rules.yml`).
 
 > **Local-only lab security:** All published ports bind to `127.0.0.1`. Anonymous Admin in Grafana and `--web.enable-lifecycle` (`POST /-/reload`) on Prometheus are strictly for local learning—disable/restrict both in production.
 
@@ -29,12 +29,12 @@ python traffic.py --mode check
 
 ## Emergency Relabel Fix (Drop Toxic Metric)
 
-1. Open `prometheus.yml` and uncomment the `metric_relabel_configs` block (`action: drop` on `api_requests_bad_total`).
+1. Open `prometheus.yml` and uncomment the `metric_relabel_configs` block (`action: drop` on `api_requests_bad_(total|created)`).
 2. Reload Prometheus without restarting:
    ```bash
    curl -X POST http://127.0.0.1:9090/-/reload
    ```
-3. Run `python traffic.py --mode check` after 15–30s. *(Why `action: drop` and not `labeldrop`? Dropping `user_id`/`request_id` from scraped series collapses distinct lines into duplicate-sample collisions that Prometheus rejects!)*
+3. Run `python traffic.py --mode check` after 15–30s. New bad series stop immediately (instant queries clear after ~5m staleness), while already-ingested series stay in `/tsdb-status` until head-block compaction (~2 hours). *(Why `action: drop` and not `labeldrop`? Dropping `user_id`/`request_id` from scraped series collapses distinct lines into duplicate-sample collisions that Prometheus rejects!)*
 
 ## Verify in Grafana & Prometheus
 

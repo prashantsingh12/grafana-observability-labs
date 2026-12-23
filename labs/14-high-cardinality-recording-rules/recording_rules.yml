@@ -5,7 +5,7 @@ groups:
       # Recording rules precompute expensive queries for fast Grafana panels.
       # They do NOT delete raw high-cardinality series from TSDB storage.
       - record: job:api_requests_clean:rate5m
-        expr: sum by (route, status) (rate(api_requests_clean_total[5m]))
+        expr: sum by (job, route, status) (rate(api_requests_clean_total[5m]))
 
       - record: job:api_error_ratio:rate5m
         expr: >
@@ -16,9 +16,16 @@ groups:
         expr: >
           histogram_quantile(
             0.95,
-            sum by (le, route) (rate(api_request_duration_seconds_bucket[5m]))
+            sum by (job, le, route) (rate(api_request_duration_seconds_bucket[5m]))
           )
 
       # Top API metrics by active series count (tracks cardinality regressions).
+      # label_replace preserves __name__ inside `metric` to avoid duplicate label sets.
       - record: tsdb:api_series_by_metric:count
-        expr: topk(10, count by (__name__) ({__name__=~"api_.*"}))
+        expr: >
+          topk(10,
+            label_replace(
+              count by (__name__) ({__name__=~"api_.*"}),
+              "metric", "$1", "__name__", "(.*)"
+            )
+          )
