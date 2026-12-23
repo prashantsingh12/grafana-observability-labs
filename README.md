@@ -55,7 +55,7 @@ Every lab is built so a first-time learner can clone and run it locally with zer
 | 11 | Module 3: Tracing & OpenTelemetry | Intermediate | [11-full-lgtm-exemplars-correlation](labs/11-full-lgtm-exemplars-correlation) | Ready |
 | 12 | Module 3: Tracing & OpenTelemetry | Intermediate | [12-grafana-alloy-unified-collector](labs/12-grafana-alloy-unified-collector) | Ready |
 | 13 | Module 4: Production SRE & GitOps | Production | [13-slos-slis-error-budgets](labs/13-slos-slis-error-budgets) | Ready |
-| 14 | Module 4: Production SRE & GitOps | Production | `14-high-cardinality-recording-rules` | Upcoming |
+| 14 | Module 4: Production SRE & GitOps | Production | [14-high-cardinality-recording-rules](labs/14-high-cardinality-recording-rules) | Ready |
 | 15 | Module 4: Production SRE & GitOps | Production | `15-k6-load-testing-live-dashboards` | Upcoming |
 | 16 | Module 4: Production SRE & GitOps | Production | `16-dashboards-as-code-gitops` | Upcoming |
 | 17 | Module 5: LLM & AI Observability | Production | `17-llm-metrics-ttft-cost-grafana` | Upcoming |

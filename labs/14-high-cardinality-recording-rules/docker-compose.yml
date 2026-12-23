@@ -1,0 +1,37 @@
+services:
+  app:
+    build: ./app
+    container_name: lab14-cardinality-api
+    # Bound to 127.0.0.1 for local-only access.
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    container_name: lab14-prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      # Local convenience for POST /-/reload; restrict access in production.
+      - "--web.enable-lifecycle"
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./recording_rules.yml:/etc/prometheus/recording_rules.yml:ro
+    depends_on:
+      - app
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: lab14-grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      # Local lab convenience only — set GF_AUTH_ANONYMOUS_ENABLED=false in production.
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
