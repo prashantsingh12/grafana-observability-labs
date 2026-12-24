@@ -31,13 +31,35 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "Virtual Users",
             "drawStyle": "line",
             "fillOpacity": 12,
             "lineWidth": 2
           },
           "unit": "short"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "Requests / sec"
+              },
+              {
+                "id": "unit",
+                "value": "reqps"
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 9,
@@ -61,8 +83,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "k6_vus",
-          "legendFormat": "Active VUs",
+          "expr": "k6_vus{testid=~\"$testid\"}",
+          "legendFormat": "Active VUs ({{testid}})",
           "refId": "A"
         },
         {
@@ -70,7 +92,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(k6_http_reqs_total[$__rate_interval]))",
+          "expr": "sum(rate(k6_http_reqs_total{testid=~\"$testid\"}[$__rate_interval]))",
           "legendFormat": "Requests / sec",
           "refId": "B"
         }
@@ -88,7 +110,10 @@
           "custom": {
             "drawStyle": "line",
             "fillOpacity": 12,
-            "lineWidth": 2
+            "lineWidth": 2,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
           },
           "thresholds": {
             "mode": "absolute",
@@ -123,8 +148,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "k6_http_req_duration_p95",
-          "legendFormat": "k6 p95 latency",
+          "expr": "k6_http_req_duration_p95{expected_response=\"true\", testid=~\"$testid\"}",
+          "legendFormat": "k6 p95 (HTTP 200, {{testid}})",
           "refId": "A"
         },
         {
@@ -132,8 +157,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "k6_http_req_duration_p99",
-          "legendFormat": "k6 p99 latency",
+          "expr": "k6_http_req_duration_p99{expected_response=\"true\", testid=~\"$testid\"}",
+          "legendFormat": "k6 p99 (HTTP 200, {{testid}})",
           "refId": "B"
         }
       ],
@@ -150,9 +175,19 @@
           "custom": {
             "drawStyle": "line",
             "fillOpacity": 15,
-            "lineWidth": 2
+            "lineWidth": 2,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
           },
-          "unit": "short"
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 0.02 }
+            ]
+          },
+          "unit": "percentunit"
         },
         "overrides": []
       },
@@ -178,7 +213,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "k6_http_req_failed_rate",
+          "expr": "(sum(rate(k6_http_reqs_total{expected_response=\"false\", testid=~\"$testid\"}[$__rate_interval])) or vector(0)) / clamp_min(sum(rate(k6_http_reqs_total{testid=~\"$testid\"}[$__rate_interval])), 1e-9)",
           "legendFormat": "k6 failed ratio",
           "refId": "A"
         },
@@ -187,8 +222,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (status) (rate(catalog_requests_total{status=~\"5..\"}[$__rate_interval]))",
-          "legendFormat": "App HTTP {{status}} / sec",
+          "expr": "sum(rate(catalog_requests_total{status=~\"5..\"}[$__rate_interval])) / clamp_min(sum(rate(catalog_requests_total[$__rate_interval])), 1e-9)",
+          "legendFormat": "App 5xx ratio",
           "refId": "B"
         }
       ],
@@ -203,13 +238,35 @@
       "fieldConfig": {
         "defaults": {
           "custom": {
+            "axisLabel": "In-Flight Requests",
             "drawStyle": "line",
             "fillOpacity": 12,
             "lineWidth": 2
           },
           "unit": "short"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.axisLabel",
+                "value": "Latency (s)"
+              },
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 9,
@@ -260,7 +317,37 @@
     "prometheus"
   ],
   "templating": {
-    "list": []
+    "list": [
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": false,
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "definition": "label_values(k6_vus, testid)",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Test Run",
+        "multi": false,
+        "name": "testid",
+        "options": [],
+        "query": {
+          "qryType": 1,
+          "query": "label_values(k6_vus, testid)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      }
+    ]
   },
   "time": {
     "from": "now-10m",

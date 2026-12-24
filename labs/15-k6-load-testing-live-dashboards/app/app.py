@@ -20,7 +20,7 @@ REQUEST_LATENCY = Histogram(
     "catalog_request_duration_seconds",
     "Server-side request latency in seconds",
     ["route"],
-    buckets=[0.05, 0.1, 0.2, 0.3, 0.5, 1.0, 2.0],
+    buckets=[0.05, 0.1, 0.2, 0.35, 0.5, 0.75, 1.0, 2.0],
 )
 
 # Pre-initialize label series so dashboards show clean baselines from scrape #1.
@@ -48,10 +48,10 @@ async def get_items(item_id: int = Query(default=1, ge=1)) -> dict[str, object]:
     IN_FLIGHT.set(_active)
 
     try:
-        # Base latency: 30-60ms. Beyond 15 concurrent requests, simulate queuing saturation.
-        delay_s = random.uniform(0.03, 0.06)
+        # Base latency: 80-120ms. Beyond 15 concurrent requests, simulate queuing saturation.
+        delay_s = random.uniform(0.08, 0.12)
         if _active > 15:
-            delay_s += (_active - 15) * 0.018
+            delay_s += (_active - 15) * 0.025
         await asyncio.sleep(delay_s)
 
         # Beyond 30 concurrent requests, shed 15% of traffic with HTTP 503.

@@ -30,6 +30,8 @@ docker compose run --rm k6 run -o experimental-prometheus-rw --tag testid=run-01
 - **Prometheus UI:** `http://127.0.0.1:9090`
 - **Catalog API Health:** `http://127.0.0.1:8000/health`
 
+**Expected progression:** At 20 VUs, latency stays ~100–120ms with 0 errors. During the 25s hold at 35 VUs, `catalog_in_flight_requests` crosses 15 (queuing delay) and 30 (HTTP `503` shedding), pushing `p95` past `350ms` so k6 exits with code `99`. Use the **Test Run** (`$testid`) dropdown to isolate or compare runs.
+
 *Tip:* You can also import Grafana's official community dashboard ID **`19665`** (*k6 Prometheus*) against the same Prometheus data source.
 
 ## Teardown

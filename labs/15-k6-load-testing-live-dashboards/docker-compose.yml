@@ -37,13 +37,13 @@ services:
 
   k6:
     image: grafana/k6:0.55.0
-    container_name: lab15-k6
     profiles: ["loadtest"]
     environment:
       - BASE_URL=http://app:8000
       - K6_PROMETHEUS_RW_SERVER_URL=http://prometheus:9090/api/v1/write
       - K6_PROMETHEUS_RW_TREND_STATS=p(90),p(95),p(99),avg,max
       - K6_PROMETHEUS_RW_PUSH_INTERVAL=5s
+      - K6_PROMETHEUS_RW_STALE_MARKERS=true
     volumes:
       - ./k6:/scripts:ro
     depends_on:
