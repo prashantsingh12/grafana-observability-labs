@@ -6,7 +6,7 @@ const BASE_URL = __ENV.BASE_URL || 'http://app:8000';
 export const options = {
   stages: [
     { duration: '15s', target: 5 },  // Warm-up
-    { duration: '15s', target: 20 }, // Steady load
+    { duration: '15s', target: 20 }, // Ramp to moderate load
     { duration: '15s', target: 35 }, // Ramp to peak stress
     { duration: '25s', target: 35 }, // Hold peak stress (sustained saturation)
     { duration: '15s', target: 0 },  // Cool-down

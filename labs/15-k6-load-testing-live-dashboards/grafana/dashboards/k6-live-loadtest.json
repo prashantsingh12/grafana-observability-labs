@@ -17,7 +17,7 @@
       },
       "id": 1,
       "options": {
-        "content": "### Lab 15 Quick Guide: Live k6 Load Test & Server Saturation\n1. Open a second terminal in `labs/15-k6-load-testing-live-dashboards` and run:\n   `docker compose run --rm k6 run -o experimental-prometheus-rw --tag testid=run-01 /scripts/load_test.js`\n2. Watch **client-side k6 metrics** (VUs, p95/p99, error ratio) right next to **server-side saturation** (`catalog_in_flight_requests`).\n3. Refresh rate is **5s** so you catch the peak-stress ramp (35 VUs) live in ~85 seconds.",
+        "content": "### Lab 15 Quick Guide: Live k6 Load Test & Server Saturation\n1. Open a second terminal in `labs/15-k6-load-testing-live-dashboards` and run (use a unique `testid` per sequential run):\n   `docker compose run --rm k6 run -o experimental-prometheus-rw --tag testid=run-01 /scripts/load_test.js`\n2. Watch **client-side k6 metrics** (VUs, p95/p99, error ratio) right next to **server-side saturation** (`catalog_in_flight_requests`). The **Test Run** (`$testid`) dropdown filters client-side k6 panels only; server metrics are shared across sequential runs.\n3. Refresh rate is **5s** so you catch the peak-stress hold (35 VUs) live in ~85 seconds.",
         "mode": "markdown"
       },
       "title": "Lab 15 Quick Guide",
@@ -92,8 +92,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(k6_http_reqs_total{testid=~\"$testid\"}[$__rate_interval]))",
-          "legendFormat": "Requests / sec",
+          "expr": "sum by (testid) (rate(k6_http_reqs_total{testid=~\"$testid\"}[$__rate_interval]))",
+          "legendFormat": "Requests / sec ({{testid}})",
           "refId": "B"
         }
       ],
@@ -162,7 +162,8 @@
           "refId": "B"
         }
       ],
-      "title": "Client-Side Latency p95 / p99 (k6)",
+      "description": "Cumulative p95/p99 for expected HTTP responses per label set. The 350 ms line is an illustrative reference; the k6 CLI summary is authoritative for the overall test threshold.",
+      "title": "Client-Side Cumulative Latency (Successful Responses)",
       "type": "timeseries"
     },
     {
@@ -213,7 +214,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(sum(rate(k6_http_reqs_total{expected_response=\"false\", testid=~\"$testid\"}[$__rate_interval])) or vector(0)) / clamp_min(sum(rate(k6_http_reqs_total{testid=~\"$testid\"}[$__rate_interval])), 1e-9)",
+          "expr": "(sum(rate(k6_http_reqs_total{expected_response=\"false\", testid=~\"$testid\"}[$__rate_interval])) or vector(0)) / (sum(rate(k6_http_reqs_total{testid=~\"$testid\"}[$__rate_interval])) > 0)",
           "legendFormat": "k6 failed ratio",
           "refId": "A"
         },
@@ -222,7 +223,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(catalog_requests_total{status=~\"5..\"}[$__rate_interval])) / clamp_min(sum(rate(catalog_requests_total[$__rate_interval])), 1e-9)",
+          "expr": "sum(rate(catalog_requests_total{status=~\"5..\"}[$__rate_interval])) / (sum(rate(catalog_requests_total[$__rate_interval])) > 0)",
           "legendFormat": "App 5xx ratio",
           "refId": "B"
         }
@@ -299,7 +300,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(catalog_request_duration_seconds_bucket[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(catalog_request_duration_seconds_bucket{job=\"catalog_api\", route=\"/items\"}[$__rate_interval])))",
           "legendFormat": "Server p95 (s)",
           "refId": "B"
         }

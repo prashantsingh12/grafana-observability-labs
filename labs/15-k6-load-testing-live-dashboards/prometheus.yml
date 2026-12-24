@@ -1,6 +1,6 @@
 global:
-  # Production baseline (15s-30s) paired with $__rate_interval in Grafana queries.
-  scrape_interval: 15s
+  # Local 85s demo interval (5s) so $__rate_interval (~20s) resolves each ramp stage; use 15s-30s in production.
+  scrape_interval: 5s
   evaluation_interval: 15s
 
 scrape_configs:
