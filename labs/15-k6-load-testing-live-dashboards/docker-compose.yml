@@ -1,0 +1,51 @@
+services:
+  app:
+    build: ./app
+    container_name: lab15-catalog-api
+    # Bound to 127.0.0.1 for local-only access.
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    container_name: lab15-prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      # Enables k6 experimental-prometheus-rw pushes locally (use Mimir at scale).
+      - "--web.enable-remote-write-receiver"
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - app
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: lab15-grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      # Local lab convenience only — set GF_AUTH_ANONYMOUS_ENABLED=false in production.
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+
+  k6:
+    image: grafana/k6:0.55.0
+    container_name: lab15-k6
+    profiles: ["loadtest"]
+    environment:
+      - BASE_URL=http://app:8000
+      - K6_PROMETHEUS_RW_SERVER_URL=http://prometheus:9090/api/v1/write
+      - K6_PROMETHEUS_RW_TREND_STATS=p(90),p(95),p(99),avg,max
+      - K6_PROMETHEUS_RW_PUSH_INTERVAL=5s
+    volumes:
+      - ./k6:/scripts:ro
+    depends_on:
+      - app
+      - prometheus
