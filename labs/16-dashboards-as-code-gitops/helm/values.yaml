@@ -1,5 +1,10 @@
 # Reference values for the official Grafana Helm chart (grafana-community/helm-charts, charts/grafana).
 # Deploy via ArgoCD or Flux so Git stays the single source of truth.
+# Pin a tested chart version when deploying (e.g., helm upgrade --install ... --version <pinned>).
+# Prerequisites: existing Prometheus service, existing admin Secret, and ArgoCD/Flux sync setup.
+
+rbac:
+  namespaced: true
 
 admin:
   # Never commit plaintext passwords in Git; create this Secret via External Secrets or Sealed Secrets.
@@ -38,14 +43,16 @@ datasources:
           timeInterval: 15s
 
 sidecar:
+  enableUniqueFilenames: true
   dashboards:
     enabled: true
     label: grafana_dashboard
     labelValue: "1"
+    resource: configmap
     # Reads ConfigMap annotation to organize dashboards into folders.
     folderAnnotation: grafana_folder
-    # Scope to specific namespaces (e.g., [monitoring, apps]) in multi-tenant prod clusters for least-privilege RBAC.
-    searchNamespace: ALL
+    # Omitting searchNamespace scopes the sidecar to Grafana's own namespace.
+    # Set explicitly only when cross-namespace RBAC is required.
     provider:
       foldersFromFilesStructure: true
       allowUiUpdates: false

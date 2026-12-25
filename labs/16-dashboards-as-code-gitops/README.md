@@ -15,10 +15,11 @@ Eliminate ClickOps drift by managing **Grafana dashboards, folders, and data sou
 git clone https://github.com/prashantsingh12/grafana-observability-labs.git
 cd grafana-observability-labs/labs/16-dashboards-as-code-gitops
 python ci/validate_dashboards.py
+python -m unittest -v ci/test_validate_dashboards.py
 docker compose up --build
 ```
 
-The FastAPI target (`app/app.py`) includes a lightweight background traffic simulator (~5 req/s across `/checkout`, `/catalog`, `/search`) so both dashboards populate automatically with zero extra scripts.
+The FastAPI target (`app/app.py`) includes a lightweight background simulator (~5 req/s of simulated `/checkout`, `/catalog`, and `/search` metric observations—not real HTTP endpoints). Allow ~30–60 seconds for initial Prometheus scrapes to fill the panels.
 
 ## Verify in Grafana & Prometheus
 
@@ -29,8 +30,9 @@ The FastAPI target (`app/app.py`) includes a lightweight background traffic simu
 
 **Try verifying GitOps immutability:**
 1. Open **Dashboards** in Grafana — verify the folders **`platform`** and **`sre`** were auto-created from `grafana/dashboards/platform/` and `grafana/dashboards/sre/`.
-2. Open either dashboard — verify edits/save are disabled because `allowUiUpdates: false` and `editable: false` keep Git as the single source of truth.
-3. Inspect `helm/values.yaml` and `helm/dashboard-configmap.yaml` to see how ArgoCD or Flux delivers the exact same JSON dashboards into Kubernetes via the Grafana sidecar (`grafana_dashboard: "1"`).
+2. Open either dashboard — verify edits/save are disabled because `allowUiUpdates: false` blocks browser saves and `"editable": false` in the JSON hides the Edit button.
+3. **Try live file reconciliation:** Change `"title"` in `grafana/dashboards/platform/service-health.json`, wait ~15 seconds, refresh Grafana, and watch the UI update automatically from disk (then revert the change).
+4. Inspect `helm/values.yaml` and `helm/dashboard-configmap.yaml` to see how ArgoCD or Flux delivers the exact same JSON dashboards into Kubernetes via the Grafana sidecar (`grafana_dashboard: "1"`).
 
 ## Teardown
 

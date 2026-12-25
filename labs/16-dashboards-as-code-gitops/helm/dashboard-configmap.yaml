@@ -10,15 +10,105 @@ metadata:
     # Places the dashboard inside the "sre" folder in Grafana.
     grafana_folder: "sre"
 data:
-  # Note: Kubernetes ConfigMaps have a 1 MiB size limit per object.
-  # Minify JSON, keep one dashboard per ConfigMap, or use Grafana Operator / OCI bundles.
-  # Abbreviated excerpt below — in production, generate this ConfigMap from
-  # grafana/dashboards/sre/golden-signals.json (e.g., via Kustomize configMapGenerator or Helm .Files.Get).
+  # Note: Kubernetes limits ConfigMap data to 1 MiB (1,048,576 bytes) per object.
+  # Keep one dashboard per ConfigMap (or use Grafana Operator / OCI bundles for very large dashboards).
+  # In production, generate this ConfigMap directly from grafana/dashboards/sre/golden-signals.json
+  # (e.g., via Kustomize configMapGenerator or Helm .Files.Get) so you never maintain two copies.
   golden-signals.json: |
     {
-      "id": null,
-      "uid": "lab16-sre-golden",
-      "title": "Lab 16: SRE Error Budget & TSDB Health (GitOps)",
+      "annotations": {
+        "list": []
+      },
       "editable": false,
-      "schemaVersion": 39
+      "fiscalYearStartMonth": 0,
+      "graphTooltip": 1,
+      "id": null,
+      "links": [],
+      "panels": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 15,
+                "lineWidth": 2,
+                "thresholdsStyle": {
+                  "mode": "line"
+                }
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "red", "value": 0.02 }
+                ]
+              },
+              "unit": "percentunit"
+            },
+            "overrides": []
+          },
+          "gridPos": { "h": 9, "w": 12, "x": 0, "y": 0 },
+          "id": 1,
+          "options": {
+            "legend": { "displayMode": "list", "placement": "bottom" },
+            "tooltip": { "mode": "multi" }
+          },
+          "targets": [
+            {
+              "datasource": { "type": "prometheus", "uid": "prometheus" },
+              "expr": "sum(rate(gitops_api_requests_total{job=\"gitops_api\", status=~\"5..\"}[$__rate_interval])) / (sum(rate(gitops_api_requests_total{job=\"gitops_api\"}[$__rate_interval])) > 0)",
+              "legendFormat": "5xx Error Ratio",
+              "refId": "A"
+            }
+          ],
+          "title": "5xx Error Ratio vs 2% Threshold",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 12,
+                "lineWidth": 2
+              },
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": { "h": 9, "w": 12, "x": 12, "y": 0 },
+          "id": 2,
+          "options": {
+            "legend": { "displayMode": "list", "placement": "bottom" },
+            "tooltip": { "mode": "multi" }
+          },
+          "targets": [
+            {
+              "datasource": { "type": "prometheus", "uid": "prometheus" },
+              "expr": "prometheus_tsdb_head_series{job=\"prometheus\"}",
+              "legendFormat": "TSDB Head Series",
+              "refId": "A"
+            }
+          ],
+          "title": "Prometheus TSDB Head Series",
+          "type": "timeseries"
+        }
+      ],
+      "refresh": "15s",
+      "schemaVersion": 39,
+      "tags": ["gitops", "sre", "prometheus"],
+      "templating": { "list": [] },
+      "time": { "from": "now-15m", "to": "now" },
+      "timezone": "",
+      "title": "Lab 16: SRE Error Budget & TSDB Health (GitOps)",
+      "uid": "lab16-sre-golden",
+      "version": 1
     }

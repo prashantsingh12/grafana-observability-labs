@@ -2,10 +2,12 @@
 name: Validate Grafana Dashboards
 
 on:
+  # Omit `paths:` so required branch-protection checks never stay stuck pending on unrelated PRs.
   pull_request:
-    paths:
-      - "labs/16-dashboards-as-code-gitops/grafana/**"
-      - "labs/16-dashboards-as-code-gitops/ci/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   validate:
@@ -20,3 +22,5 @@ jobs:
           python-version: "3.12"
       - name: Run dashboard JSON policy checks
         run: python ci/validate_dashboards.py
+      - name: Run validator unit tests
+        run: python -m unittest -v ci/test_validate_dashboards.py

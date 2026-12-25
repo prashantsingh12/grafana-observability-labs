@@ -67,7 +67,7 @@
           "refId": "A"
         }
       ],
-      "title": "5xx Error Ratio vs 2% Budget",
+      "title": "5xx Error Ratio vs 2% Threshold",
       "type": "timeseries"
     },
     {
