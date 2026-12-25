@@ -5,7 +5,6 @@ providers:
     orgId: 1
     type: file
     disableDeletion: false
-    editable: false
     updateIntervalSeconds: 15
     # Blocks UI overwrites so Git remains the single source of truth.
     allowUiUpdates: false

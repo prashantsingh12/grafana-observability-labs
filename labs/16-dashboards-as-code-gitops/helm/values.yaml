@@ -1,4 +1,4 @@
-# Reference values for the official grafana/grafana Helm chart (Kubernetes).
+# Reference values for the official Grafana Helm chart (grafana-community/helm-charts, charts/grafana).
 # Deploy via ArgoCD or Flux so Git stays the single source of truth.
 
 admin:
@@ -44,8 +44,10 @@ sidecar:
     labelValue: "1"
     # Reads ConfigMap annotation to organize dashboards into folders.
     folderAnnotation: grafana_folder
+    # Scope to specific namespaces (e.g., [monitoring, apps]) in multi-tenant prod clusters for least-privilege RBAC.
     searchNamespace: ALL
     provider:
       foldersFromFilesStructure: true
       allowUiUpdates: false
-      disableDeletion: false
+      # Helm chart key is disableDelete (templates into disableDeletion in provider.yaml).
+      disableDelete: false

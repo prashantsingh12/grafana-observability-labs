@@ -11,7 +11,9 @@ metadata:
     grafana_folder: "sre"
 data:
   # Note: Kubernetes ConfigMaps have a 1 MiB size limit per object.
-  # Keep large dashboards compressed, split per dashboard, or consider Grafana Operator / OCI bundles.
+  # Minify JSON, keep one dashboard per ConfigMap, or use Grafana Operator / OCI bundles.
+  # Abbreviated excerpt below — in production, generate this ConfigMap from
+  # grafana/dashboards/sre/golden-signals.json (e.g., via Kustomize configMapGenerator or Helm .Files.Get).
   golden-signals.json: |
     {
       "id": null,

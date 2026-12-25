@@ -15,6 +15,22 @@ SECRET_PATTERNS = ("glsa_", "Bearer ", "password=")
 LOCAL_URL_PATTERN = re.compile(r"https?://(?:127\.0\.0\.1|localhost)(?::\d+)?")
 
 
+def _iter_panels(panels: list[object]):
+    """Yield data panels recursively, traversing collapsed rows and skipping row/text headers."""
+    for panel in panels:
+        if not isinstance(panel, dict):
+            continue
+        ptype = panel.get("type")
+        if ptype == "row":
+            nested = panel.get("panels", [])
+            if isinstance(nested, list):
+                yield from _iter_panels(nested)
+            continue
+        if ptype == "text":
+            continue
+        yield panel
+
+
 def validate_dashboard(path: pathlib.Path, seen_uids: dict[str, pathlib.Path]) -> list[str]:
     errors: list[str] = []
     raw = path.read_text(encoding="utf-8")
@@ -48,9 +64,7 @@ def validate_dashboard(path: pathlib.Path, seen_uids: dict[str, pathlib.Path]) -
     if data.get("editable") is not False:
         errors.append(f"editable must be false for GitOps dashboards, got {data.get('editable')!r}")
 
-    for panel in data.get("panels", []):
-        if not isinstance(panel, dict) or panel.get("type") == "text":
-            continue
+    for panel in _iter_panels(data.get("panels", [])):
         title = panel.get("title", f"id={panel.get('id')}")
         ds = panel.get("datasource")
         if not isinstance(ds, dict) or ds.get("uid") not in ALLOWED_DATASOURCE_UIDS:
@@ -61,18 +75,15 @@ def validate_dashboard(path: pathlib.Path, seen_uids: dict[str, pathlib.Path]) -
             if not isinstance(tds, dict) or tds.get("uid") not in ALLOWED_DATASOURCE_UIDS:
                 errors.append(f"panel {title!r} target {target.get('refId')} uses disallowed datasource uid: {tds!r}")
             expr = target.get("expr", "")
-            if isinstance(expr, str):
-                if SHORT_RATE_WINDOW.search(expr):
-                    errors.append(f"panel {title!r} uses short rate() window (<15s): {expr}")
-                for secret in SECRET_PATTERNS:
-                    if secret in expr:
-                        errors.append(f"panel {title!r} expression contains potential secret marker {secret!r}")
-                if LOCAL_URL_PATTERN.search(expr):
-                    errors.append(f"panel {title!r} expression hardcodes localhost/127.0.0.1 URL")
+            if isinstance(expr, str) and SHORT_RATE_WINDOW.search(expr):
+                errors.append(f"panel {title!r} uses short rate() window (<15s): {expr}")
 
     for secret in SECRET_PATTERNS:
         if secret in raw:
             errors.append(f"raw JSON contains potential secret marker {secret!r}")
+
+    if LOCAL_URL_PATTERN.search(raw):
+        errors.append("raw JSON hardcodes localhost/127.0.0.1 URL")
 
     return errors
 
