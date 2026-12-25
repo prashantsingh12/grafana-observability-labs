@@ -57,7 +57,7 @@ Every lab is built so a first-time learner can clone and run it locally with zer
 | 13 | Module 4: Production SRE & GitOps | Production | [13-slos-slis-error-budgets](labs/13-slos-slis-error-budgets) | Ready |
 | 14 | Module 4: Production SRE & GitOps | Production | [14-high-cardinality-recording-rules](labs/14-high-cardinality-recording-rules) | Ready |
 | 15 | Module 4: Production SRE & GitOps | Production | [15-k6-load-testing-live-dashboards](labs/15-k6-load-testing-live-dashboards) | Ready |
-| 16 | Module 4: Production SRE & GitOps | Production | `16-dashboards-as-code-gitops` | Upcoming |
+| 16 | Module 4: Production SRE & GitOps | Production | [16-dashboards-as-code-gitops](labs/16-dashboards-as-code-gitops) | Ready |
 | 17 | Module 5: LLM & AI Observability | Production | `17-llm-metrics-ttft-cost-grafana` | Upcoming |
 | 18 | Module 5: LLM & AI Observability | Production | `18-llm-tracing-rag-otel-tempo` | Upcoming |
 | 19 | Module 5: LLM & AI Observability | Production | `19-llm-logs-pii-redaction-loki` | Upcoming |

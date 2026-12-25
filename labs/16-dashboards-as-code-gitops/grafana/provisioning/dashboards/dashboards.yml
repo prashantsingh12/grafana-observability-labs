@@ -1,0 +1,16 @@
+apiVersion: 1
+
+providers:
+  - name: "gitops-dashboards"
+    orgId: 1
+    type: file
+    disableDeletion: false
+    editable: false
+    updateIntervalSeconds: 15
+    # Blocks UI overwrites so Git remains the single source of truth.
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards
+      # Creates Grafana folders matching subdirectories (platform/, sre/).
+      # Do NOT set `folder:` alongside foldersFromFilesStructure: true.
+      foldersFromFilesStructure: true

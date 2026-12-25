@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dashboard-sre-golden-signals
+  namespace: monitoring
+  labels:
+    # Watched by the Grafana Helm chart sidecar (sidecar.dashboards.label).
+    grafana_dashboard: "1"
+  annotations:
+    # Places the dashboard inside the "sre" folder in Grafana.
+    grafana_folder: "sre"
+data:
+  # Note: Kubernetes ConfigMaps have a 1 MiB size limit per object.
+  # Keep large dashboards compressed, split per dashboard, or consider Grafana Operator / OCI bundles.
+  golden-signals.json: |
+    {
+      "id": null,
+      "uid": "lab16-sre-golden",
+      "title": "Lab 16: SRE Error Budget & TSDB Health (GitOps)",
+      "editable": false,
+      "schemaVersion": 39
+    }

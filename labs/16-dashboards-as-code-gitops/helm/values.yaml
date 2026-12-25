@@ -1,0 +1,51 @@
+# Reference values for the official grafana/grafana Helm chart (Kubernetes).
+# Deploy via ArgoCD or Flux so Git stays the single source of truth.
+
+admin:
+  # Never commit plaintext passwords in Git; create this Secret via External Secrets or Sealed Secrets.
+  existingSecret: grafana-admin-credentials
+  userKey: admin-user
+  passwordKey: admin-password
+
+grafana.ini:
+  auth.anonymous:
+    enabled: false
+
+persistence:
+  enabled: true
+  size: 5Gi
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        type: prometheus
+        uid: prometheus
+        access: proxy
+        url: http://prometheus-operated.monitoring.svc.cluster.local:9090
+        isDefault: true
+        editable: false
+        jsonData:
+          timeInterval: 15s
+
+sidecar:
+  dashboards:
+    enabled: true
+    label: grafana_dashboard
+    labelValue: "1"
+    # Reads ConfigMap annotation to organize dashboards into folders.
+    folderAnnotation: grafana_folder
+    searchNamespace: ALL
+    provider:
+      foldersFromFilesStructure: true
+      allowUiUpdates: false
+      disableDeletion: false

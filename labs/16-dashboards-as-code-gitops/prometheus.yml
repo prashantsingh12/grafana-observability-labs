@@ -1,0 +1,19 @@
+global:
+  # Production baseline (15s-30s) paired with $__rate_interval in Grafana queries.
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: "gitops_api"
+    static_configs:
+      - targets: ["app:8000"]
+        labels:
+          service: "gitops-api"
+          env: "local"
+
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+        labels:
+          service: "prometheus"
+          env: "local"

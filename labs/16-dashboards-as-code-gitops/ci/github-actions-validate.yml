@@ -1,0 +1,21 @@
+name: Validate Grafana Dashboards
+
+on:
+  pull_request:
+    paths:
+      - "labs/16-dashboards-as-code-gitops/grafana/**"
+      - "labs/16-dashboards-as-code-gitops/ci/**"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: labs/16-dashboards-as-code-gitops
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run dashboard JSON policy checks
+        run: python ci/validate_dashboards.py
