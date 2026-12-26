@@ -10,14 +10,14 @@
   "panels": [
     {
       "gridPos": {
-        "h": 3,
+        "h": 4,
         "w": 24,
         "x": 0,
         "y": 0
       },
       "id": 1,
       "options": {
-        "content": "**Lab 17 Glossary:** **TTFT** = seconds waiting for the first word (blank screen). **Decode Speed (tok/s)** = streaming speed after TTFT. **Burn Rate ($/hr)** = illustrative token cost (`gpt-4o-mini` / `gemini-2.5-flash` vs `$0` API fee local Llama). Try `curl -X POST http://127.0.0.1:8000/chat -H \"Content-Type: application/json\" -d '{\"prompt\":\"Explain TTFT simply\",\"model\":\"gemini-2.5-flash\"}'`.",
+        "content": "**Lab 17 Quick Glossary** (illustrative prices & synthetic simulator traffic by default; auto-pauses when `LLM_MODE=ollama`)\n- **TTFT** (prefill): wait for the first token  |  **Decode Speed** (`tok/s`): generation speed  |  **Burn Rate** (`$/hr`): projected hourly pace at current rate  |  Test: `POST http://127.0.0.1:8000/chat`",
         "mode": "markdown"
       },
       "title": "LLM Observability & AI FinOps Guide",
@@ -30,10 +30,9 @@
       },
       "fieldConfig": {
         "defaults": {
-          "color": {
-            "mode": "thresholds"
-          },
+          "color": { "mode": "thresholds" },
           "decimals": 2,
+          "noValue": "No recent traffic",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -46,16 +45,11 @@
         },
         "overrides": []
       },
-      "gridPos": {
-        "h": 5,
-        "w": 6,
-        "x": 0,
-        "y": 3
-      },
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 4 },
       "id": 2,
       "options": {
         "colorMode": "value",
-        "graphMode": "area",
+        "graphMode": "none",
         "justifyMode": "auto",
         "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
         "textMode": "auto"
@@ -64,6 +58,8 @@
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "expr": "histogram_quantile(0.95, sum by (le) (rate(llm_ttft_seconds_bucket{job=\"llm_gateway\"}[$__rate_interval])))",
+          "instant": true,
+          "range": false,
           "refId": "A"
         }
       ],
@@ -79,6 +75,7 @@
         "defaults": {
           "color": { "mode": "thresholds" },
           "decimals": 1,
+          "noValue": "No recent traffic",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -87,20 +84,15 @@
               { "color": "green", "value": 65 }
             ]
           },
-          "unit": "short"
+          "unit": " tok/s"
         },
         "overrides": []
       },
-      "gridPos": {
-        "h": 5,
-        "w": 6,
-        "x": 6,
-        "y": 3
-      },
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 4 },
       "id": 3,
       "options": {
         "colorMode": "value",
-        "graphMode": "area",
+        "graphMode": "none",
         "justifyMode": "auto",
         "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
         "textMode": "auto"
@@ -109,10 +101,12 @@
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "expr": "sum(rate(llm_tokens_total{job=\"llm_gateway\", direction=\"output\"}[$__rate_interval])) / (sum(rate(llm_decode_duration_seconds_total{job=\"llm_gateway\"}[$__rate_interval])) > 0)",
+          "instant": true,
+          "range": false,
           "refId": "A"
         }
       ],
-      "title": "Avg Decode Speed (tok/s)",
+      "title": "Avg Decode Speed",
       "type": "stat"
     },
     {
@@ -124,6 +118,7 @@
         "defaults": {
           "color": { "mode": "thresholds" },
           "decimals": 4,
+          "noValue": "No recent traffic",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -134,16 +129,11 @@
         },
         "overrides": []
       },
-      "gridPos": {
-        "h": 5,
-        "w": 6,
-        "x": 12,
-        "y": 3
-      },
+      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 4 },
       "id": 4,
       "options": {
         "colorMode": "value",
-        "graphMode": "area",
+        "graphMode": "none",
         "justifyMode": "auto",
         "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
         "textMode": "auto"
@@ -152,10 +142,12 @@
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "expr": "sum(rate(llm_estimated_cost_usd_total{job=\"llm_gateway\"}[$__rate_interval])) * 3600",
+          "instant": true,
+          "range": false,
           "refId": "A"
         }
       ],
-      "title": "Est. API Burn Rate ($/hr)",
+      "title": "Projected Burn Rate ($/hr)",
       "type": "stat"
     },
     {
@@ -167,6 +159,7 @@
         "defaults": {
           "color": { "mode": "thresholds" },
           "decimals": 2,
+          "noValue": "No recent traffic",
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -179,16 +172,11 @@
         },
         "overrides": []
       },
-      "gridPos": {
-        "h": 5,
-        "w": 6,
-        "x": 18,
-        "y": 3
-      },
+      "gridPos": { "h": 5, "w": 6, "x": 18, "y": 4 },
       "id": 5,
       "options": {
         "colorMode": "value",
-        "graphMode": "area",
+        "graphMode": "none",
         "justifyMode": "auto",
         "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
         "textMode": "auto"
@@ -197,6 +185,8 @@
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "expr": "sum(rate(llm_requests_total{job=\"llm_gateway\", status=\"error\"}[$__rate_interval])) / (sum(rate(llm_requests_total{job=\"llm_gateway\"}[$__rate_interval])) > 0)",
+          "instant": true,
+          "range": false,
           "refId": "A"
         }
       ],
@@ -227,12 +217,7 @@
         },
         "overrides": []
       },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 8
-      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 9 },
       "id": 6,
       "options": {
         "legend": { "displayMode": "list", "placement": "bottom" },
@@ -261,16 +246,11 @@
             "fillOpacity": 12,
             "lineWidth": 2
           },
-          "unit": "short"
+          "unit": " tok/s"
         },
         "overrides": []
       },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 8
-      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 9 },
       "id": 7,
       "options": {
         "legend": { "displayMode": "list", "placement": "bottom" },
@@ -280,7 +260,7 @@
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "expr": "sum by (model) (rate(llm_tokens_total{job=\"llm_gateway\", direction=\"output\"}[$__rate_interval])) / (sum by (model) (rate(llm_decode_duration_seconds_total{job=\"llm_gateway\"}[$__rate_interval])) > 0)",
-          "legendFormat": "{{model}} tok/s",
+          "legendFormat": "{{model}}",
           "refId": "A"
         }
       ],
@@ -303,12 +283,7 @@
         },
         "overrides": []
       },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 16
-      },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 17 },
       "id": 8,
       "options": {
         "legend": { "displayMode": "list", "placement": "bottom" },
@@ -342,12 +317,7 @@
         },
         "overrides": []
       },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 16
-      },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 17 },
       "id": 9,
       "options": {
         "legend": { "displayMode": "list", "placement": "bottom" },
@@ -361,7 +331,7 @@
           "refId": "A"
         }
       ],
-      "title": "Est. Cost Burn Rate by Model & Direction ($/hr)",
+      "title": "Projected Cost Burn Rate by Model & Direction ($/hr)",
       "type": "timeseries"
     }
   ],

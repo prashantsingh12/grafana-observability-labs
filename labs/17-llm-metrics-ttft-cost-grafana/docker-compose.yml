@@ -8,7 +8,8 @@ services:
     environment:
       # Default key-free simulator; set LLM_MODE=ollama to point at your own local Ollama server.
       - LLM_MODE=${LLM_MODE:-simulator}
-      - SIMULATE_BACKGROUND=${SIMULATE_BACKGROUND:-true}
+      # Auto-pauses in Ollama mode unless explicitly set to true.
+      - SIMULATE_BACKGROUND=${SIMULATE_BACKGROUND:-}
       - OLLAMA_URL=${OLLAMA_URL:-http://host.docker.internal:11434}
       - OLLAMA_MODEL=${OLLAMA_MODEL:-llama3.2:1b}
     extra_hosts:
