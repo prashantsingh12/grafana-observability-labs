@@ -9,7 +9,7 @@ Monitor **AI applications in Grafana** with **zero paid API keys and zero model 
 - **LLM:** An AI model trained to understand and generate text.
 - **Token:** A small piece of text (a word, word fragment, or punctuation; `~3/4` of an English word is only a rough estimate).
 - **Input vs Output Tokens:** Input = your prompt/context sent *to* the model; Output = tokens generated *back*.
-- **TTFT (Time to First Token, `prefill` phase):** How long the user waits before the first generated token/text chunk arrives.
+- **TTFT (Time to First Token, includes queueing, model load & `prefill`):** How long the user waits before the first generated token/text chunk arrives.
 - **Decode Speed (`decode` phase, tokens/sec):** How fast output tokens are generated after TTFT.
 - **AI FinOps:** Managing, forecasting, and optimizing the cost and business value of AI workloads.
 

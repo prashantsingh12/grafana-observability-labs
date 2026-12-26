@@ -111,10 +111,15 @@ def _record_success(
     input_tokens: int,
     output_tokens: int,
     decode_s: float | None = None,
+    zero_api_cost: bool = False,
 ) -> dict[str, object]:
     profile = MODEL_PROFILES.get(model, MODEL_PROFILES["llama-3.1-8b-local"])
-    in_cost = (input_tokens / 1_000_000) * profile["in_usd_per_1m"]
-    out_cost = (output_tokens / 1_000_000) * profile["out_usd_per_1m"]
+    if zero_api_cost:
+        in_cost = 0.0
+        out_cost = 0.0
+    else:
+        in_cost = (input_tokens / 1_000_000) * profile["in_usd_per_1m"]
+        out_cost = (output_tokens / 1_000_000) * profile["out_usd_per_1m"]
 
     LLM_REQUESTS.labels(model=model, status="ok").inc()
     if ttft_s is not None:
@@ -125,12 +130,11 @@ def _record_success(
     LLM_ESTIMATED_COST.labels(model=model, direction="input").inc(in_cost)
     LLM_ESTIMATED_COST.labels(model=model, direction="output").inc(out_cost)
 
-    if output_tokens > 0:
-        eff_decode_s = decode_s if (decode_s is not None and decode_s > 0) else max(total_s - (ttft_s or 0.0), 0.001)
-        LLM_DECODE_DURATION.labels(model=model).inc(eff_decode_s)
-        tok_s = round(output_tokens / eff_decode_s, 1)
+    if output_tokens > 0 and decode_s is not None and decode_s > 0:
+        LLM_DECODE_DURATION.labels(model=model).inc(decode_s)
+        tok_s: float | None = round(output_tokens / decode_s, 1)
     else:
-        tok_s = 0.0
+        tok_s = None
 
     return {
         "model": model,
@@ -217,6 +221,7 @@ async def _ollama_call(prompt_text: str, model_name: str) -> dict[str, object]:
         input_tokens=input_tokens,
         output_tokens=output_tokens,
         decode_s=decode_s,
+        zero_api_cost=True,
     )
     result["mode"] = "ollama"
     result["reply"] = "".join(chunks)

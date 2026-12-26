@@ -17,7 +17,7 @@
       },
       "id": 1,
       "options": {
-        "content": "**Lab 17 Quick Glossary** (illustrative prices & synthetic simulator traffic by default; auto-pauses when `LLM_MODE=ollama`)\n- **TTFT** (prefill): wait for the first token  |  **Decode Speed** (`tok/s`): generation speed  |  **Burn Rate** (`$/hr`): projected hourly pace at current rate  |  Test: `POST http://127.0.0.1:8000/chat`",
+        "content": "**Lab 17 Quick Glossary** (illustrative prices & synthetic simulator traffic by default; auto-pauses when `LLM_MODE=ollama`)\n- **TTFT** (includes prefill & queueing): wait for the first token  |  **Decode Speed** (`tok/s`): generation speed  |  **Burn Rate** (`$/hr`): projected hourly pace at current rate  |  Test: `POST http://127.0.0.1:8000/chat`",
         "mode": "markdown"
       },
       "title": "LLM Observability & AI FinOps Guide",
