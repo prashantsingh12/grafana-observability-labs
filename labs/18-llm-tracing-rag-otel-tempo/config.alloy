@@ -1,0 +1,39 @@
+// Grafana Alloy Trace Pipeline for Lab 18: OTLP -> memory_limiter -> batch -> Tempo
+
+otelcol.receiver.otlp "default" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+
+  output {
+    traces = [otelcol.processor.memory_limiter.default.input]
+  }
+}
+
+// Production guardrail: shed spikes safely instead of OOM-killing Alloy.
+otelcol.processor.memory_limiter "default" {
+  check_interval = "1s"
+  limit          = "256MiB"
+
+  output {
+    traces = [otelcol.processor.batch.default.input]
+  }
+}
+
+otelcol.processor.batch "default" {
+  output {
+    traces = [otelcol.exporter.otlp.tempo.input]
+  }
+}
+
+otelcol.exporter.otlp "tempo" {
+  client {
+    endpoint = "tempo:4317"
+    tls {
+      insecure = true
+    }
+  }
+}
