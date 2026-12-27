@@ -13,10 +13,12 @@ otelcol.receiver.otlp "default" {
   }
 }
 
-// Production guardrail: shed spikes safely instead of OOM-killing Alloy.
+// Production guardrail: shed excess load to reduce Alloy out-of-memory risk
+// (soft limit = 192MiB, hard limit = 256MiB; not an absolute OOM immunity guarantee).
 otelcol.processor.memory_limiter "default" {
   check_interval = "1s"
   limit          = "256MiB"
+  spike_limit    = "64MiB"
 
   output {
     traces = [otelcol.processor.batch.default.input]

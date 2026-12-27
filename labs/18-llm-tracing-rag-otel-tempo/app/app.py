@@ -1,8 +1,11 @@
 import asyncio
 from contextlib import asynccontextmanager
+import logging
 import os
 import random
+import re
 import time
+import uuid
 
 from fastapi import FastAPI, HTTPException
 from opentelemetry import trace
@@ -18,10 +21,23 @@ SIMULATE_BACKGROUND = os.getenv("SIMULATE_BACKGROUND", "true").strip().lower() =
 CAPTURE_CONTENT = os.getenv("CAPTURE_CONTENT", "false").strip().lower() == "true"
 # Use custom flag (not OTel's OTEL_SDK_DISABLED) so InMemorySpanExporter unit tests stay active.
 DISABLE_OTLP_EXPORT = os.getenv("DISABLE_OTLP_EXPORT", "false").strip().lower() == "true"
+logger = logging.getLogger("rag-agent-api")
 
 
 class UpstreamTimeoutError(RuntimeError):
     """Simulated external API timeout during an agent tool call."""
+
+
+def _build_traces_endpoint(raw_endpoint: str) -> str:
+    endpoint = raw_endpoint.strip().rstrip("/")
+    if endpoint.endswith("/v1/traces"):
+        return endpoint
+    return f"{endpoint}/v1/traces"
+
+
+def _extract_order_id(question: str) -> str:
+    match = re.search(r"#?(ORD-\d+)", question, re.IGNORECASE)
+    return match.group(1).upper() if match else "ORD-4821"
 
 
 def _configure_tracing() -> TracerProvider | None:
@@ -32,12 +48,14 @@ def _configure_tracing() -> TracerProvider | None:
     resource = Resource.create(
         {
             "service.name": os.getenv("OTEL_SERVICE_NAME", "rag-agent-api"),
-            "deployment.environment": os.getenv("APP_ENV", "local"),
+            "deployment.environment.name": os.getenv("APP_ENV", "local"),
         }
     )
     provider = TracerProvider(resource=resource)
-    endpoint = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://alloy:4318").rstrip("/")
-    exporter = OTLPSpanExporter(endpoint=f"{endpoint}/v1/traces")
+    endpoint = _build_traces_endpoint(
+        os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://alloy:4318")
+    )
+    exporter = OTLPSpanExporter(endpoint=endpoint)
     provider.add_span_processor(BatchSpanProcessor(exporter))
     trace.set_tracer_provider(provider)
     return provider
@@ -56,8 +74,10 @@ async def run_agent_workflow(
     tracer: trace.Tracer | None = None,
     sleep_scale: float = 1.0,
 ) -> dict[str, object]:
-    """Run a simulated RAG + tool-calling workflow emitting OTel GenAI semantic convention spans.
+    """Run a simulated RAG + tool-calling agent aligned with selected OTel GenAI conventions.
 
+    All AI operations are simulated locally (using SpanKind.INTERNAL by default rather than
+    CLIENT for external APIs), and tool retries emit simplified per-attempt sibling spans.
     Uses current `gen_ai.provider.name` (replacing legacy `gen_ai.system`).
     """
     if scenario not in VALID_SCENARIOS:
@@ -65,6 +85,7 @@ async def run_agent_workflow(
 
     active_tracer = tracer or trace.get_tracer("rag-agent-api")
     start = time.perf_counter()
+    order_id = _extract_order_id(question)
 
     # Parent span wrapping the entire agent workflow.
     with active_tracer.start_as_current_span("invoke_agent support-rag-agent") as root:
@@ -74,12 +95,14 @@ async def run_agent_workflow(
         root.set_attribute("rag.scenario", scenario)
         root.set_attribute("prompt.char_count", len(question))
         if CAPTURE_CONTENT:
-            # Opt-in local debugging only; keep false in production to avoid leaking PII/secrets.
-            root.set_attribute("gen_ai.input.preview", question[:120])
+            # Opt-in local debugging only. Custom preview attr (official OTel opt-in attr is
+            # `gen_ai.input.messages`). Truncating text is NOT redaction or anonymization.
+            root.set_attribute("rag.input.preview", question[:120])
 
         # 1. Embed the user's question into a numeric vector.
         with active_tracer.start_as_current_span("embeddings text-embedding-3-small") as emb:
             emb.set_attribute("gen_ai.operation.name", "embeddings")
+            # "simulator" is a custom synthetic provider name for this key-free lab.
             emb.set_attribute("gen_ai.provider.name", "simulator")
             emb.set_attribute("gen_ai.request.model", "text-embedding-3-small")
             emb_tokens = _estimate_tokens(question)
@@ -89,10 +112,11 @@ async def run_agent_workflow(
         # 2. Vector similarity search against the policy knowledge base.
         with active_tracer.start_as_current_span("retrieval policy-vector-store") as ret:
             ret.set_attribute("gen_ai.operation.name", "retrieval")
+            ret.set_attribute("gen_ai.data_source.id", "policy-vector-store")
             ret.set_attribute("db.system.name", "in_memory_vector")
-            ret.set_attribute("rag.top_k", 3)
+            ret.set_attribute("gen_ai.retrieval.top_k", 3)
             ret.set_attribute("rag.chunks_returned", 3)
-            ret.set_attribute("rag.doc_ids", "policy-returns,shipping-sla,faq-refunds")
+            ret.set_attribute("rag.doc_ids", ["policy-returns", "shipping-sla", "faq-refunds"])
             ret_delay = (
                 random.uniform(0.55, 0.70)
                 if scenario == "slow_retrieval"
@@ -100,14 +124,15 @@ async def run_agent_workflow(
             )
             await asyncio.sleep(ret_delay * sleep_scale)
 
-        # 3. External tool call (with error + retry loop in `tool_error` scenario).
+        # 3. External tool call (simplified per-attempt spans for learning; production
+        #    conventions often wrap automatic retries under one logical execute_tool span).
         tool_attempts = 2 if scenario == "tool_error" else 1
         tool_status = "delivered"
         for attempt in range(1, tool_attempts + 1):
             with active_tracer.start_as_current_span("execute_tool lookup_order_status") as tool:
                 tool.set_attribute("gen_ai.operation.name", "execute_tool")
                 tool.set_attribute("gen_ai.tool.name", "lookup_order_status")
-                tool.set_attribute("gen_ai.tool.call.id", f"call_ord_{attempt}")
+                tool.set_attribute("gen_ai.tool.call.id", f"call_{uuid.uuid4().hex[:8]}")
                 tool.set_attribute("tool.retry_attempt", attempt)
 
                 if scenario == "tool_error" and attempt == 1:
@@ -131,6 +156,7 @@ async def run_agent_workflow(
         out_tokens = random.randint(90, 180)
         with active_tracer.start_as_current_span("chat gpt-4o-mini") as llm:
             llm.set_attribute("gen_ai.operation.name", "chat")
+            # "simulator" is a custom synthetic provider name for this key-free lab.
             llm.set_attribute("gen_ai.provider.name", "simulator")
             llm.set_attribute("gen_ai.request.model", "gpt-4o-mini")
             llm.set_attribute("gen_ai.response.model", "gpt-4o-mini")
@@ -142,7 +168,7 @@ async def run_agent_workflow(
         total_ms = round((time.perf_counter() - start) * 1000, 1)
         root.set_attribute("rag.total_ms", total_ms)
         reply = (
-            f"[Simulated {scenario}] Order #ORD-4821 status is '{tool_status}'. "
+            f"[Simulated {scenario}] Order #{order_id} status is '{tool_status}'. "
             "Returns are accepted within 30 days (policy-returns)."
         )
         return {
@@ -168,7 +194,7 @@ async def _background_loop() -> None:
                 scenario=scenario,
             )
         except Exception:
-            pass
+            logger.exception("Background RAG trace simulation failed")
         await asyncio.sleep(6.0)
 
 

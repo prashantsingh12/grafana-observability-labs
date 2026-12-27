@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
+import urllib.error
 import urllib.request
 
 MODES = ("normal", "slow_retrieval", "slow_tool", "tool_error")
@@ -17,6 +19,7 @@ def main() -> None:
     parser.add_argument("--mode", choices=("mixed",) + MODES, default="mixed")
     args = parser.parse_args()
 
+    succeeded = 0
     for i in range(1, args.count + 1):
         scenario = MODES[(i - 1) % len(MODES)] if args.mode == "mixed" else args.mode
         payload = json.dumps(
@@ -31,13 +34,25 @@ def main() -> None:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except (urllib.error.URLError, TimeoutError) as exc:
+            print(
+                f"[{i:02d}/{args.count:02d}] WARNING: request failed ({exc}). "
+                "Verify the API is ready at http://127.0.0.1:8000/health"
+            )
+            continue
+
+        succeeded += 1
         print(
             f"[{i:02d}/{args.count:02d}] scenario={data['scenario']:<14} "
             f"attempts={data['tool_attempts']} total_ms={data['total_ms']:<6} "
             f"trace_id={data['trace_id']}"
         )
+
+    if succeeded == 0:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

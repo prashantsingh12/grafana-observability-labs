@@ -10,14 +10,14 @@
   "panels": [
     {
       "gridPos": {
-        "h": 4,
+        "h": 5,
         "w": 24,
         "x": 0,
         "y": 0
       },
       "id": 1,
       "options": {
-        "content": "### Lab 18 Quick Guide: RAG & AI Agent TraceQL Debugging\n1. Background traffic generates `normal`, `slow_retrieval`, `slow_tool`, and `tool_error` (with retry) traces every ~6s—or run `python traffic.py --count 12 --mode mixed`.\n2. Click any **Trace ID** in the 4 TraceQL tables below to open its full **Span Waterfall** (`invoke_agent` -> `embeddings` -> `retrieval` -> `execute_tool` -> `chat`).\n3. Privacy note: `CAPTURE_CONTENT=false` keeps raw prompts/replies off spans by default (metadata only).",
+        "content": "### Lab 18 Quick Guide: Simulated RAG & AI Agent TraceQL Debugging\n1. AI operations are **simulated** (no paid APIs), while OpenTelemetry, Alloy, Tempo, and Grafana are **100% real**. Background traffic emits traces every ~6s—or run `python traffic.py --count 12 --mode mixed` (use `py` on Windows if needed).\n2. Background traces start at root span `invoke_agent support-rag-agent`, whereas `traffic.py` HTTP requests start at `POST /ask` (with `invoke_agent` underneath and extra FastAPI HTTP spans).\n3. Trace tables display the **full trace duration**—click any **Trace ID** to open its **Span Waterfall** and inspect the exact slow, failed, or retried step. Privacy default: `CAPTURE_CONTENT=false` (metadata only).",
         "mode": "markdown"
       },
       "title": "Lab 18 Quick Guide",
@@ -32,7 +32,7 @@
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 4
+        "y": 5
       },
       "id": 2,
       "options": {
@@ -45,7 +45,7 @@
             "uid": "tempo"
           },
           "limit": 20,
-          "query": "{ span.gen_ai.operation.name = \"retrieval\" && duration > 400ms }",
+          "query": "{ resource.service.name = \"rag-agent-api\" && span.gen_ai.operation.name = \"retrieval\" && duration > 400ms }",
           "queryType": "traceql",
           "refId": "A",
           "tableType": "traces"
@@ -63,7 +63,7 @@
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 4
+        "y": 5
       },
       "id": 3,
       "options": {
@@ -76,7 +76,7 @@
             "uid": "tempo"
           },
           "limit": 20,
-          "query": "{ span.gen_ai.operation.name = \"execute_tool\" && duration > 400ms }",
+          "query": "{ resource.service.name = \"rag-agent-api\" && span.gen_ai.operation.name = \"execute_tool\" && duration > 400ms }",
           "queryType": "traceql",
           "refId": "A",
           "tableType": "traces"
@@ -94,7 +94,7 @@
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 13
+        "y": 14
       },
       "id": 4,
       "options": {
@@ -107,7 +107,7 @@
             "uid": "tempo"
           },
           "limit": 20,
-          "query": "{ span.gen_ai.operation.name = \"execute_tool\" && status = error }",
+          "query": "{ resource.service.name = \"rag-agent-api\" && span.gen_ai.operation.name = \"execute_tool\" && status = error }",
           "queryType": "traceql",
           "refId": "A",
           "tableType": "traces"
@@ -125,7 +125,7 @@
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 13
+        "y": 14
       },
       "id": 5,
       "options": {
@@ -138,13 +138,13 @@
             "uid": "tempo"
           },
           "limit": 20,
-          "query": "{ span.gen_ai.operation.name = \"execute_tool\" } | count() > 1",
+          "query": "{ resource.service.name = \"rag-agent-api\" && span.gen_ai.operation.name = \"execute_tool\" && span.tool.retry_attempt > 1 }",
           "queryType": "traceql",
           "refId": "A",
           "tableType": "traces"
         }
       ],
-      "title": "Tool Retry Loops (> 1 Tool Call)",
+      "title": "Retried Tool Calls (Retry Attempt > 1)",
       "type": "table"
     }
   ],
