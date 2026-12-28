@@ -60,10 +60,12 @@ class AlertHandler(BaseHTTPRequestHandler):
         try:
             payload = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):
-            payload = {"raw": raw.decode("utf-8", errors="replace")}
+            self._send_json(400, {"error": "invalid JSON payload"})
+            return
 
         if not isinstance(payload, dict):
-            payload = {"raw": payload}
+            self._send_json(400, {"error": "expected JSON object"})
+            return
 
         raw_alerts = payload.get("alerts")
         parsed_alerts: list[dict[str, object]] = []

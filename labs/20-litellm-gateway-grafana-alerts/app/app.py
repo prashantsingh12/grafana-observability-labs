@@ -84,6 +84,25 @@ class GatewayMetrics:
         )
         for model in MODELS:
             self.deployment_state.labels(model=model).set(0)
+        # Pre-initialize bounded low-cardinality counter series to 0 so fresh-start
+        # rate(...[2m]) detects the very first burst after a clean Prometheus scrape.
+        for team in TEAMS:
+            for model in MODELS:
+                self.requests_total.labels(
+                    team=team, requested_model=model, served_model=model, status="success"
+                ).inc(0)
+                self.requests_total.labels(
+                    team=team, requested_model=model, served_model="none", status="error"
+                ).inc(0)
+                self.spend_total.labels(team=team, served_model=model).inc(0)
+                fb = FALLBACK_MAP[model]
+                self.requests_total.labels(
+                    team=team, requested_model=model, served_model=fb, status="success"
+                ).inc(0)
+                for reason in ("rate_limit_429", "upstream_503"):
+                    self.fallback_events_total.labels(
+                        team=team, requested_model=model, fallback_model=fb, reason=reason
+                    ).inc(0)
 
 
 metrics = GatewayMetrics()

@@ -207,6 +207,39 @@ class TestAiGateway(unittest.TestCase):
         with self.assertRaises(ValidationError):
             gw_app.CompletionRequest(max_tokens=0)
 
+    def test_counters_preinitialized_to_zero(self) -> None:
+        self.assertEqual(
+            self.registry.get_sample_value(
+                "litellm_fallback_events_total",
+                {
+                    "team": "support-bot",
+                    "requested_model": "gpt-4o",
+                    "fallback_model": "claude-3-5-sonnet",
+                    "reason": "rate_limit_429",
+                },
+            ),
+            0.0,
+        )
+        self.assertEqual(
+            self.registry.get_sample_value(
+                "litellm_spend_metric_total",
+                {"team": "code-assistant", "served_model": "gpt-4o"},
+            ),
+            0.0,
+        )
+        self.assertEqual(
+            self.registry.get_sample_value(
+                "litellm_proxy_total_requests_metric_total",
+                {
+                    "team": "support-bot",
+                    "requested_model": "gpt-4o",
+                    "served_model": "gpt-4o",
+                    "status": "success",
+                },
+            ),
+            0.0,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

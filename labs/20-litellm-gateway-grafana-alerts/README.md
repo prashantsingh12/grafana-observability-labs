@@ -11,7 +11,7 @@ Monitor OpenAI-compatible routing, **automatic model fallbacks**, hourly **token
 | Lab 20 Simulator Metric / Label | Real LiteLLM Proxy Equivalent |
 | --- | --- |
 | `litellm_spend_metric_total{team, served_model}` | `litellm_spend_metric_total{team, model}` |
-| `litellm_proxy_total_requests_metric_total{status, served_model}` | `litellm_proxy_total_requests_metric_total{status_code, model}` |
+| `litellm_proxy_total_requests_metric_total{status, served_model}` | `litellm_proxy_total_requests_metric_total{status_code, requested_model}` |
 | `litellm_fallback_events_total` | `litellm_deployment_successful_fallbacks_total` + `litellm_deployment_failed_fallbacks_total` |
 | `litellm_request_total_latency_metric_seconds` | `litellm_request_total_latency_metric` (no `_seconds` suffix) |
 | `litellm_deployment_state{model}` | `litellm_deployment_state{litellm_model_name, model_id, api_provider}` |
@@ -38,17 +38,18 @@ cd grafana-observability-labs/labs/20-litellm-gateway-grafana-alerts
 docker compose up --build
 ```
 
-In a **second terminal**, verify endpoint readiness (not just container state):
+In a **second terminal**, verify endpoint readiness (not just container state) and confirm Prometheus has scraped `up == "1"` before generating traffic:
 
 ```bash
 curl -s http://127.0.0.1:4000/health
 curl -s http://127.0.0.1:9090/-/ready
 curl -s http://127.0.0.1:5001/health
+curl -s "http://127.0.0.1:9090/api/v1/query?query=up%7Bjob%3D%22litellm_gateway%22%7D"
 ```
 
 Open **`http://127.0.0.1:3000/d/lab20-litellm-gateway`**.
 
-Trigger **each alert separately** so non-fallback spike requests don't dilute the 2-minute fallback ratio (use `py` on Windows if `python` is unavailable):
+Trigger **each alert separately** so non-fallback spike requests don't dilute the 2-minute fallback ratio (use `py` on Windows if `python` is unavailable). Because `for: 30s` is evaluated every `20s`, an alert normally fires **~40s** after the first breaching tick plus `group_wait: 10s` (~50–60s total):
 
 ```bash
 # Step A: Trigger AIGatewayHighFallbackRate (> 25%) — wait ~60s to see it fire!
