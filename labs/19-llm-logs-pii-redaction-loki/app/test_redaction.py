@@ -206,6 +206,27 @@ class TestLlmLogsAndPiiRedaction(unittest.TestCase):
         self.assertEqual(scrub("Call 415-555-0199 now"), "Call [ALLOY_REDACTED_PHONE] now")
         self.assertEqual(scrub("(415)555-0199"), "[ALLOY_REDACTED_PHONE]")
 
+    def test_unknown_model_is_rejected(self) -> None:
+        with self.assertRaises(ValueError):
+            gw_app.handle_chat(
+                "hi",
+                model="unbounded-model-123",
+                target_logger=self.logger,
+            )
+
+    def test_caller_prompt_never_persists_unredacted_in_pii_leak(self) -> None:
+        caller_secret = "real.user@bank.test key sk-real-caller-secret99999"
+        gw_app.handle_chat(
+            caller_secret,
+            scenario="pii_leak",
+            target_logger=self.logger,
+        )
+        self.handler.flush()
+        raw_file = Path(self.log_path).read_text(encoding="utf-8")
+        self.assertNotIn("real.user@bank.test", raw_file)
+        self.assertNotIn("sk-real-caller-secret99999", raw_file)
+        self.assertIn("Simulated unredacted SDK canary:", raw_file)
+
 
 if __name__ == "__main__":
     unittest.main()

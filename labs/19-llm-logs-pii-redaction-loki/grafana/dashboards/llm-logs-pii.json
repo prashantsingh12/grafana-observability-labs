@@ -17,7 +17,7 @@
       },
       "id": 1,
       "options": {
-        "content": "### Lab 19 Quick Guide: Simulated LLM Logs, Error Tracking & Defense-in-Depth PII Redaction\n- **Simulated LLM, real pipeline:** Model replies are simulated (no API keys); JSON logs, **Grafana Alloy** `stage.replace` scrubbing, **Loki 3.3**, and **LogQL** are 100% real.\n- **Two layers + structural canary:** App logger masks PII to `[APP_REDACTED_*]` (Layer 1); Alloy masks unredacted SDK debug lines to `[ALLOY_REDACTED_*]` (Layer 2) while structural RE2 checks verify **Raw PII Leaked** stays **`0`**.",
+        "content": "### Lab 19 Quick Guide: Simulated LLM Logs, Error Tracking & Defense-in-Depth PII Redaction\n- **Simulated LLM, real pipeline:** Model replies and upstream `http_status` codes are simulated (no API keys); JSON logs, **Grafana Alloy** `stage.replace` scrubbing, **Loki 3.3**, and **LogQL** are 100% real.\n- **Positive + negative checks:** Confirm **Alloy-Redacted Log Lines > 0** (proving log ingestion & Layer 2 scrubbing work) alongside **PII Pattern Canary Hits = 0** (structural RE2 check; zero canary hits is not absolute proof of zero leakage).",
         "mode": "markdown"
       },
       "title": "Lab 19 Quick Guide",
@@ -115,7 +115,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum(count_over_time({service=\"llm-gateway\"} | json | http_status=\"429\" [1m]))",
+          "expr": "sum(count_over_time({service=\"llm-gateway\"} | json http_status=\"http_status\" | __error__=\"\" | http_status=\"429\" | keep service [1m]))",
           "interval": "1m",
           "legendFormat": "429 Rate Limits",
           "queryType": "range",
@@ -126,7 +126,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum(count_over_time({service=\"llm-gateway\"} | json | finish_reason=\"length\" [1m]))",
+          "expr": "sum(count_over_time({service=\"llm-gateway\"} | json finish_reason=\"finish_reason\" | __error__=\"\" | finish_reason=\"length\" | keep service [1m]))",
           "interval": "1m",
           "legendFormat": "Truncated Replies (length)",
           "queryType": "range",
@@ -137,7 +137,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum(count_over_time({service=\"llm-gateway\", event=\"llm_guardrail\"} [1m]))",
+          "expr": "sum(count_over_time({service=\"llm-gateway\", event=\"llm_guardrail\"} | keep service [1m]))",
           "interval": "1m",
           "legendFormat": "Guardrail Blocks",
           "queryType": "range",
@@ -202,7 +202,7 @@
           "refId": "A"
         }
       ],
-      "title": "App Redacted (Layer 1)",
+      "title": "App-Redacted Log Lines",
       "type": "stat"
     },
     {
@@ -260,7 +260,7 @@
           "refId": "A"
         }
       ],
-      "title": "Alloy Redacted (Layer 2)",
+      "title": "Alloy-Redacted Log Lines",
       "type": "stat"
     },
     {
@@ -318,7 +318,7 @@
           "refId": "A"
         }
       ],
-      "title": "429 + Truncated",
+      "title": "429 + Truncated Lines",
       "type": "stat"
     },
     {
@@ -380,7 +380,7 @@
           "refId": "A"
         }
       ],
-      "title": "Raw PII Leaked",
+      "title": "PII Pattern Canary Hits",
       "type": "stat"
     },
     {

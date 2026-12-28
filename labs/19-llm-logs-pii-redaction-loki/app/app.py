@@ -7,6 +7,7 @@ from logging.handlers import RotatingFileHandler
 import os
 import random
 import re
+from typing import Literal
 import uuid
 
 from fastapi import FastAPI, HTTPException
@@ -18,6 +19,12 @@ APP_ENV = os.getenv("APP_ENV", "local")
 LOG_FILE = os.getenv("LOG_FILE", "/var/log/llm-gateway/app.log")
 SERVICE_NAME = "llm-gateway"
 MODELS = ("gpt-4o-mini", "llama-3.1-8b-local")
+# Fixed, explicitly fictional canary fixture for demonstrating Layer 2 (Alloy) scrubbing.
+# Never write a caller's arbitrary prompt unredacted into logs!
+FICTIONAL_SDK_CANARY = (
+    "Contact alice.patel@example.com or +1-415-555-0199, "
+    "SSN 123-45-6789, API key sk-live-secret1234567890"
+)
 
 # Layer 1 (Application-side) PII regex rules.
 # Note: regex catches predictable patterns fast; production teams also pair it with
@@ -101,9 +108,13 @@ def handle_chat(
 
     All model responses are simulated locally (no paid API keys required), while the
     JSON logging, Alloy redaction pipeline, Loki storage, and LogQL queries are real.
+    Note: `http_status` (200/400/429) in JSON logs represents the simulated upstream
+    LLM provider status; the local `/chat` simulator returns HTTP 200 with a summary.
     """
     if scenario not in VALID_SCENARIOS:
         raise ValueError(f"Unknown scenario {scenario!r}. Choose from: {VALID_SCENARIOS}")
+    if model not in MODELS:
+        raise ValueError(f"Unknown model {model!r}. Choose from: {MODELS}")
 
     request_id = f"req_{uuid.uuid4().hex[:10]}"
     masked_prompt, redaction_counts = redact_pii(prompt)
@@ -232,7 +243,7 @@ def handle_chat(
     upper = min(140, max_tokens)
     lower = min(70, upper)
     output_tokens = random.randint(lower, upper)
-    # Layer 1: our application logger scrubs the prompt BEFORE writing the log line.
+    # Layer 1: our application logger scrubs the caller's prompt BEFORE writing the log line.
     _write_log(
         {
             **base,
@@ -243,14 +254,14 @@ def handle_chat(
             "error_type": "none",
             "latency_ms": latency_ms,
             "output_tokens": output_tokens,
-            "app_redacted": True,
+            "app_redacted": total_redactions > 0,
             "pii_redactions": total_redactions,
             "message": f"Layer 1 masked prompt preview: {masked_prompt}",
         },
         target_logger,
     )
-    # Layer 2 test line: simulates a third-party SDK forgetting to scrub debug output.
-    # Grafana Alloy's `loki.process` stage.replace rules catch and mask this BEFORE Loki stores it.
+    # Layer 2 test line: ALWAYS emits a fixed fictional canary (never the caller's raw prompt!)
+    # so Grafana Alloy's `loki.process` stage.replace rules can be verified safely.
     _write_log(
         {
             **base,
@@ -263,7 +274,7 @@ def handle_chat(
             "output_tokens": 0,
             "app_redacted": False,
             "pii_redactions": 0,
-            "message": f"Simulated unredacted SDK payload: {prompt}",
+            "message": f"Simulated unredacted SDK canary: {FICTIONAL_SDK_CANARY}",
         },
         target_logger,
     )
@@ -319,7 +330,7 @@ app = FastAPI(title="Lab 19 - LLM Logs & PII Redaction (Loki + Alloy)", lifespan
 
 class ChatRequest(BaseModel):
     prompt: str = "Summarize our 30-day return policy in two sentences."
-    model: str = "gpt-4o-mini"
+    model: Literal["gpt-4o-mini", "llama-3.1-8b-local"] = "gpt-4o-mini"
     scenario: str = "ok"
     max_tokens: int = Field(default=512, ge=1, le=32768)
 

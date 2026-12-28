@@ -58,11 +58,12 @@ docker compose exec app python -m unittest -v test_redaction.py
 ## Verify in Grafana & LogQL
 
 Open **`http://127.0.0.1:3000/d/lab19-llm-logs-pii`** and confirm:
-- **Raw PII Leaked** stays **`0`** (green) using structural RE2 patterns (catches any email, SSN, phone, or `sk-`/`Bearer` key).
-- **App Redacted (Layer 1)** (`[APP_REDACTED_*]`) and **Alloy Redacted (Layer 2)** (`[ALLOY_REDACTED_*]`) both show counts > 0.
-- **LLM Failure & Anomaly Rate (per minute)** and **LLM Errors: 429s, Truncated Replies & Guardrails** show `429` rate limits, `finish_reason="length"` truncated replies, and guardrail blocks.
+- **Alloy-Redacted Log Lines** > 0 (positive ingestion check proving Layer 2 scrubbing is running).
+- **PII Pattern Canary Hits** stays **`0`** (green) using structural RE2 patterns (catches any email, SSN, phone, or `sk-`/`Bearer` key — note zero canary hits is meaningful only when ingestion is healthy, and is not absolute proof of zero PII leakage).
+- **App-Redacted Log Lines** (`[APP_REDACTED_*]`) counts Layer 1-masked log lines (not individual tokens inside a line).
+- **LLM Failure & Anomaly Rate (per minute)** and **LLM Errors: 429s, Truncated Replies & Guardrails** show simulated upstream `429` rate limits, `finish_reason="length"` truncated replies, and guardrail blocks (note: `/chat` itself returns HTTP `200` with a JSON summary; `http_status` in the logs represents the simulated upstream provider status).
 
-> **Why `json_logger` writes only to the file volume:** Raw `upstream_sdk_debug` lines are intentionally NOT echoed to container `stdout`/`stderr`, so `docker compose logs app` stays clean and Alloy is the single ingestion path. In production, remember that local log files/volumes still briefly hold whatever an app writes *before* Alloy scrubs it in transit—Layer 1 redaction remains mandatory!
+> **Safety & retention note:** The intentional `upstream_sdk_debug` line always uses a fixed, fictional canary fixture (never the caller's arbitrary prompt) and writes only to the file volume tailed by Alloy — `docker compose logs app` stays clean. Never submit real customer PII or live keys. Also note that Loki's 7-day compaction retention (`loki-data`) does **not** purge local `llm-logs` files (`app.log`, `.log.1`).
 
 ## Teardown
 
