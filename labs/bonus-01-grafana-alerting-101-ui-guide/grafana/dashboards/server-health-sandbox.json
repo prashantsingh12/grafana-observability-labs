@@ -1,0 +1,101 @@
+{
+  "uid": "bonus01-alerting-sandbox",
+  "title": "Bonus Lab 1: Server Health Sandbox (Alerting 101)",
+  "tags": ["bonus-01", "alerting", "beginners"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "Quick Guide: Grafana Alerting 101 (UI Sandbox)",
+      "gridPos": { "h": 4, "w": 24, "x": 0, "y": 0 },
+      "options": {
+        "mode": "markdown",
+        "content": "**4 UI Steps (Left Menu -> Alerting):** `1. Contact points` (`Ops-Webhook` -> `http://webhook:5001/alerts`)  ->  `2. Notification policies` (`team = ops`)  ->  `3. Alert rules` (`HighServerCPU > 80%`, `for: 30s`)  ->  `4. Silences` (maintenance pause).\n\n**Simulate a CPU Spike:** `python trigger.py --mode spike` (`web-01` jumps to 92%, `db-01` stays ~34%).  **Recover:** `python trigger.py --mode recover`.  **Webhook Log:** `http://127.0.0.1:5001/alerts`."
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Server CPU Usage (%) — Alert Threshold: 80%",
+      "gridPos": { "h": 10, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "server_cpu_usage_percent",
+          "legendFormat": "{{host}} ({{env}})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "thresholdsStyle": { "mode": "line" }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 65 },
+              { "color": "red", "value": 80 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "multi" }
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Server Memory Usage (%)",
+      "gridPos": { "h": 10, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "server_memory_usage_percent",
+          "legendFormat": "{{host}} ({{env}})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 12
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "blue", "value": null },
+              { "color": "orange", "value": 80 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "multi" }
+      }
+    }
+  ]
+}

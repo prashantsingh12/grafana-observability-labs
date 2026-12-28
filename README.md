@@ -62,3 +62,9 @@ Every lab is built so a first-time learner can clone and run it locally with zer
 | 18 | Module 5: LLM & AI Observability | Production | [18-llm-tracing-rag-otel-tempo](labs/18-llm-tracing-rag-otel-tempo) | Ready |
 | 19 | Module 5: LLM & AI Observability | Production | [19-llm-logs-pii-redaction-loki](labs/19-llm-logs-pii-redaction-loki) | Ready |
 | 20 | Module 5: LLM & AI Observability | Production | [20-litellm-gateway-grafana-alerts](labs/20-litellm-gateway-grafana-alerts) | Ready |
+
+## Bonus Deep-Dive Labs
+
+| # | Topic | Difficulty | Lab Folder | Status |
+|---|---|---|---|---|
+| Bonus 01 | Alerting Fundamentals (UI) | Beginner | [bonus-01-grafana-alerting-101-ui-guide](labs/bonus-01-grafana-alerting-101-ui-guide) | Ready |
