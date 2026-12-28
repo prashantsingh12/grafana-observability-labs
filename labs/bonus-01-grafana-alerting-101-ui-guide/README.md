@@ -29,6 +29,14 @@ cd grafana-observability-labs/labs/bonus-01-grafana-alerting-101-ui-guide
 docker compose up --build
 ```
 
+> **Port already in use?** Override host ports without editing `docker-compose.yml`:
+> - **Bash / macOS / Linux:**
+>   `GRAFANA_PORT=13000 APP_PORT=18000 PROMETHEUS_PORT=19090 WEBHOOK_PORT=15001 docker compose up --build`
+> - **Windows PowerShell:**
+>   `$env:GRAFANA_PORT=13000; $env:APP_PORT=18000; $env:PROMETHEUS_PORT=19090; $env:WEBHOOK_PORT=15001; docker compose up --build`
+>
+> When overriding ports, pass `--base-url http://127.0.0.1:18000 --webhook-url http://127.0.0.1:15001` to `trigger.py`.
+
 In a **second terminal**, verify endpoint readiness and confirm Prometheus has scraped `up == "1"`:
 
 ```bash

@@ -4,12 +4,12 @@ services:
     environment:
       SIMULATE_BACKGROUND: "true"
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
 
   webhook:
     build: ./webhook
     ports:
-      - "127.0.0.1:5001:5001"
+      - "127.0.0.1:${WEBHOOK_PORT:-5001}:5001"
 
   prometheus:
     image: prom/prometheus:v3.2.1
@@ -21,7 +21,7 @@ services:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
     ports:
-      - "127.0.0.1:9090:9090"
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
     depends_on:
       - server-sim
 
@@ -39,7 +39,7 @@ services:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
     depends_on:
       - prometheus
       - webhook
