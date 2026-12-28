@@ -17,7 +17,7 @@
       },
       "id": 1,
       "options": {
-        "content": "### Lab 20 Quick Guide: AI Gateway Cost & Fallback Monitoring (Simulated LiteLLM + Real Alerting)\n- **Simulated gateway, real monitoring:** Model inference, provider `429/503` outages, and token prices are simulated (no API keys); **Prometheus `15s` scraping, Grafana Unified Alerting (`noDataState: NoData`), and webhook delivery are 100% real**.\n- **Trigger alerts:** Run `python traffic.py --count 25 --mode spike` (fires **`AIGatewayHourlySpendSpike > $15/hr`**) or `--mode fallback` (fires **`AIGatewayHighFallbackRate > 25%`**). Check delivered payloads at `http://127.0.0.1:5001/alerts`.",
+        "content": "### Lab 20 Quick Guide: AI Gateway Cost & Fallback Monitoring (Simulated LiteLLM + Real Alerting)\n- **Simulated gateway, real alerting:** Model pricing/outages are simulated; **Prometheus `15s` scrapes, Grafana Unified Alerting (`noDataState: NoData`), and webhook delivery are 100% real**.\n- **Fire alerts separately:** `--count 25 --mode fallback` (wait ~60s) then `--count 25 --mode spike` (wait ~60s) \u2192 check payloads at `http://127.0.0.1:5001/alerts`.",
         "mode": "markdown"
       },
       "title": "Lab 20 Quick Guide",
@@ -205,12 +205,12 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * sum(rate(litellm_fallback_events_total[2m])) / clamp_min(sum(rate(litellm_proxy_total_requests_metric_total[2m])), 0.001)",
+          "expr": "100 * (sum(rate(litellm_fallback_events_total[2m])) or on() vector(0)) / clamp_min(sum(rate(litellm_proxy_total_requests_metric_total[2m])), 0.001)",
           "instant": true,
           "refId": "A"
         }
       ],
-      "title": "Fallback Rate (2m)",
+      "title": "Fallback Events / Req (2m)",
       "type": "stat"
     },
     {
@@ -271,7 +271,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * sum(rate(litellm_proxy_total_requests_metric_total{status=\"success\"}[2m])) / clamp_min(sum(rate(litellm_proxy_total_requests_metric_total[2m])), 0.001)",
+          "expr": "100 * (sum(rate(litellm_proxy_total_requests_metric_total{status=\"success\"}[2m])) or on() vector(0)) / (sum(rate(litellm_proxy_total_requests_metric_total[2m])) > 0)",
           "instant": true,
           "refId": "A"
         }
@@ -312,7 +312,41 @@
           },
           "unit": "currencyUSD"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "TOTAL ($/hr)"
+            },
+            "properties": [
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    4
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "white",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 8,
@@ -370,7 +404,7 @@
             "lineWidth": 1,
             "stacking": {
               "group": "A",
-              "mode": "normal"
+              "mode": "none"
             }
           },
           "unit": "reqps"
@@ -382,6 +416,18 @@
               "options": ".*fallback.*"
             },
             "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
               {
                 "id": "color",
                 "value": {

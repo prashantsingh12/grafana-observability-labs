@@ -13,6 +13,7 @@ import unittest
 os.environ["SIMULATE_BACKGROUND"] = "false"
 
 from prometheus_client import CollectorRegistry
+from pydantic import ValidationError
 
 import app as gw_app
 
@@ -154,6 +155,57 @@ class TestAiGateway(unittest.TestCase):
         )
         self.assertEqual(res["status"], "success")
         self.assertLessEqual(int(res["output_tokens"]), 25)
+
+    def test_budget_spike_small_max_tokens_and_local_llama_stays_zero_cost(self) -> None:
+        r_small = gw_app.route_completion(
+            team="code-assistant",
+            model="gpt-4o",
+            prompt="Short spike test",
+            scenario="budget_spike",
+            max_tokens=512,
+            gw_metrics=self.m,
+        )
+        self.assertLessEqual(int(r_small["output_tokens"]), 512)
+        self.assertGreaterEqual(int(r_small["output_tokens"]), 1)
+
+        r_local = gw_app.route_completion(
+            team="code-assistant",
+            model="llama-3.1-8b-local",
+            prompt="Local model spike test",
+            scenario="budget_spike",
+            max_tokens=4500,
+            gw_metrics=self.m,
+        )
+        self.assertEqual(r_local["served_model"], "llama-3.1-8b-local")
+        self.assertEqual(r_local["cost_usd"], 0.0)
+        self.assertFalse(r_local["fallback_used"])
+
+    def test_deployment_state_and_histogram_count_recorded(self) -> None:
+        gw_app.route_completion("support-bot", "gpt-4o", "fb", "primary_429_fallback", gw_metrics=self.m)
+        self.assertEqual(self._sample("litellm_deployment_state", {"model": "gpt-4o"}), 1.0)
+        gw_app.route_completion("support-bot", "gpt-4o", "down", "all_failed", gw_metrics=self.m)
+        self.assertEqual(self._sample("litellm_deployment_state", {"model": "gpt-4o"}), 2.0)
+        gw_app.route_completion("support-bot", "gpt-4o", "ok", "normal", gw_metrics=self.m)
+        self.assertEqual(self._sample("litellm_deployment_state", {"model": "gpt-4o"}), 0.0)
+        self.assertEqual(
+            self._sample(
+                "litellm_request_total_latency_metric_seconds_count",
+                {"served_model": "gpt-4o"},
+            ),
+            1.0,
+        )
+
+    def test_health_and_metrics_endpoints_and_validation(self) -> None:
+        health = gw_app.health()
+        self.assertEqual(health["status"], "ok")
+        resp = gw_app.prometheus_metrics()
+        self.assertIn(b"litellm_spend_metric_total", resp.body)
+        with self.assertRaises(ValidationError):
+            gw_app.CompletionRequest(team="unknown-team")
+        with self.assertRaises(ValidationError):
+            gw_app.CompletionRequest(model="unknown-model")
+        with self.assertRaises(ValidationError):
+            gw_app.CompletionRequest(max_tokens=0)
 
 
 if __name__ == "__main__":

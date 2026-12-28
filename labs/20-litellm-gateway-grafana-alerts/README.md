@@ -1,18 +1,28 @@
 # Lab 20: Monitoring an AI Gateway in Grafana with LiteLLM & Cost Alerts
 
-Monitor OpenAI-compatible routing, **automatic model fallbacks**, hourly **token cost burn rates**, and real **Grafana Unified Alerting webhook delivery** with **zero paid API keys and zero model downloads**. Model inference, provider `429/503` failures, and token prices are **simulated**, while **Prometheus `15s` scraping, PromQL burn-rate math, Grafana Unified Alerting (`noDataState: NoData`), and webhook alerts are 100% real**.
+Monitor OpenAI-compatible routing, **automatic model fallbacks**, hourly **token cost burn rates**, and real **Grafana Unified Alerting webhook delivery** with **zero paid API keys and zero model downloads**. Model inference, provider `429/503` failures, and token prices are **simulated** (HTTP `200` with `simulated_http_status`), while **Prometheus `15s` scraping, PromQL burn-rate math, Grafana Unified Alerting (`noDataState: NoData`), and webhook alerts are 100% real**.
 
-When moving to production with the real **LiteLLM Proxy**, swap the simulator container using the included reference config [litellm/config.yaml](litellm/config.yaml).
-
+> **Reference config notice:** [litellm/config.yaml](litellm/config.yaml) is a **production reference starting point**, *not* a drop-in replacement for the Lab 20 simulator (`traffic.py` sends simulator-only `prompt`/`scenario`/`team` fields, and real LiteLLM uses slightly different metric/label names — see the mapping table below).
+>
 > **Local-only lab security:** All published ports bind to `127.0.0.1`, and anonymous Admin in Grafana is strictly for local learning. Always set `GF_AUTH_ANONYMOUS_ENABLED=false` and enforce TLS/RBAC in production.
+
+## Simulator → Real LiteLLM Metric Mapping
+
+| Lab 20 Simulator Metric / Label | Real LiteLLM Proxy Equivalent |
+| --- | --- |
+| `litellm_spend_metric_total{team, served_model}` | `litellm_spend_metric_total{team, model}` |
+| `litellm_proxy_total_requests_metric_total{status, served_model}` | `litellm_proxy_total_requests_metric_total{status_code, model}` |
+| `litellm_fallback_events_total` | `litellm_deployment_successful_fallbacks_total` + `litellm_deployment_failed_fallbacks_total` |
+| `litellm_request_total_latency_metric_seconds` | `litellm_request_total_latency_metric` (no `_seconds` suffix) |
+| `litellm_deployment_state{model}` | `litellm_deployment_state{litellm_model_name, model_id, api_provider}` |
 
 ## Key Terms (Plain English)
 
 - **AI Gateway (LiteLLM Proxy):** One central front door between your apps and multiple AI providers (OpenAI, Anthropic, Gemini, Ollama) that handles keys, budgets, routing, and automatic failover.
-- **Model Fallback:** Automatically switching from a failing or rate-limited model (`gpt-4o` returning `429`) to a backup model (`claude-3-5-sonnet` or local `llama-3.1-8b-local`) so users stay online.
-- **Spend Burn Rate (`$/hr`):** Projecting your current token spend speed over one hour (`rate(litellm_spend_metric_total[2m]) * 3600`) so runaway loops wake you up *before* the monthly invoice arrives.
+- **Model Fallback:** Automatically switching from a failing or rate-limited model (`gpt-4o` returning `429`) to a backup model (`claude-3-5-sonnet` or local `llama-3.1-8b-local`).
+- **Spend Burn Rate (`$/hr`):** A 2-minute rolling spend rate extrapolated across one hour (`rate(litellm_spend_metric_total[2m]) * 3600`) — *not* actual hourly spend or a guaranteed forecast.
 - **AI FinOps (`Inform → Optimize → Operate`):** Giving engineering teams real-time spend visibility, routing routine tasks to cheaper/local models, and automating budget alerts.
-- **`noDataState: NoData` / `execErrState: Error`:** Alerting settings that *refuse* to hide broken Prometheus scrapes or missing metrics behind a fake green `OK`.
+- **`noDataState: NoData` + `AIGatewayTargetDown`:** Keeps missing telemetry visible *and* directly alerts on `up{job="litellm_gateway"} < 1`.
 
 ## Prerequisites
 
@@ -28,27 +38,27 @@ cd grafana-observability-labs/labs/20-litellm-gateway-grafana-alerts
 docker compose up --build
 ```
 
-In a **second terminal**, verify readiness:
+In a **second terminal**, verify endpoint readiness (not just container state):
 
 ```bash
-docker compose ps
+curl -s http://127.0.0.1:4000/health
+curl -s http://127.0.0.1:9090/-/ready
+curl -s http://127.0.0.1:5001/health
 ```
 
-| Service | Readiness URL |
-| --- | --- |
-| AI Gateway health & metrics | `http://127.0.0.1:4000/health` & `/metrics` |
-| Alert Webhook receiver | `http://127.0.0.1:5001/alerts` |
-| Prometheus UI | `http://127.0.0.1:9090/-/ready` |
-| Grafana Dashboard | `http://127.0.0.1:3000/d/lab20-litellm-gateway` |
+Open **`http://127.0.0.1:3000/d/lab20-litellm-gateway`**.
 
-Trigger automatic model fallbacks and a runaway-cost spike (on Windows, use `py` if `python` is unavailable):
+Trigger **each alert separately** so non-fallback spike requests don't dilute the 2-minute fallback ratio (use `py` on Windows if `python` is unavailable):
 
 ```bash
-python traffic.py --count 12 --mode fallback
+# Step A: Trigger AIGatewayHighFallbackRate (> 25%) — wait ~60s to see it fire!
+python traffic.py --count 25 --mode fallback
+
+# Step B: Trigger AIGatewayHourlySpendSpike (> $15/hr) — wait ~60s to see it fire!
 python traffic.py --count 25 --mode spike
 ```
 
-Wait ~60 seconds (two `15s` scrapes + `30s` alert pending window), then inspect the fired alert payload at **`http://127.0.0.1:5001/alerts`** and watch **`AIGatewayHourlySpendSpike`** turn **Firing** inside Grafana!
+Inspect delivered webhook payloads (both `firing` and `resolved`) at **`http://127.0.0.1:5001/alerts`**.
 
 Run unit tests inside the container:
 

@@ -1,9 +1,12 @@
-# Production Reference Config for Real LiteLLM Proxy
-# This lab runs a key-free simulator exposing matching Prometheus metric names.
-# When moving to production, run:
+# Production Reference Starting Point for Real LiteLLM Proxy
+# NOT a drop-in swap for the Lab 20 simulator — see README.md for the metric/label mapping
+# table and update prometheus.yml + PromQL queries when switching to real LiteLLM.
+#
+# Multi-worker production example:
 #   export PROMETHEUS_MULTIPROC_DIR=/tmp/prometheus_multiproc
 #   mkdir -p /tmp/prometheus_multiproc
 #   litellm --config litellm/config.yaml --num_workers 4 --prometheus_metrics_port 4001
+#   (If using --prometheus_metrics_port 4001, update prometheus.yml from :4000 to :4001.)
 
 model_list:
   - model_name: gpt-4o
@@ -20,7 +23,7 @@ model_list:
       api_key: os.environ/OPENAI_API_KEY
   - model_name: llama-3.1-8b-local
     litellm_params:
-      model: ollama/llama3.1:8b
+      model: ollama_chat/llama3.1:8b
       api_base: http://ollama:11434
 
 router_settings:
@@ -32,7 +35,20 @@ router_settings:
     - claude-3-5-sonnet: ["gpt-4o-mini"]
     - gpt-4o-mini: ["llama-3.1-8b-local"]
 
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  # When master_key is set, /metrics requires Bearer auth unless disabled on an internal-only port:
+  # require_auth_for_metrics_endpoint: false
+
 litellm_settings:
   callbacks: ["prometheus"]
-  # Keep labels low-cardinality; never expose raw API keys or user_id without budget planning.
+  # Exclude high-cardinality / sensitive default labels to protect Prometheus RAM.
+  prometheus_exclude_labels:
+    - hashed_api_key
+    - api_key_alias
+    - user
+    - user_email
+    - client_ip
+    - user_agent
+  # Controls LiteLLM's 5-minute DB-backed budget-gauge sync cron (requires PostgreSQL).
   prometheus_initialize_budget_metrics: false

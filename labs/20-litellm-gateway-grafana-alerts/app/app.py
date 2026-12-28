@@ -42,10 +42,11 @@ logger = logging.getLogger("litellm-gateway-sim")
 
 
 class GatewayMetrics:
-    """Low-cardinality Prometheus metrics aligned with LiteLLM proxy naming conventions.
+    """Low-cardinality LiteLLM-aligned simulator metrics for Lab 20.
 
-    Uses strictly bounded labels (`team`, `requested_model`, `served_model`, `status`,
-    `reason`, `model`) — NEVER `user_id`, API key, or `request_id`.
+    Note: This simulator uses simplified names/labels (`litellm_fallback_events`,
+    `litellm_request_total_latency_metric_seconds`, `served_model`, `status`) rather
+    than exact drop-in real LiteLLM Proxy schemas. See README.md for the mapping table.
     """
 
     def __init__(self, registry: CollectorRegistry = REGISTRY) -> None:
@@ -70,9 +71,9 @@ class GatewayMetrics:
         )
         self.latency_seconds = Histogram(
             "litellm_request_total_latency_metric_seconds",
-            "End-to-end AI gateway request latency in seconds.",
+            "End-to-end AI gateway request latency in seconds (simulator metric).",
             ["served_model"],
-            buckets=(0.1, 0.25, 0.5, 1.0, 2.0, 5.0),
+            buckets=(0.1, 0.25, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0),
             registry=registry,
         )
         self.deployment_state = Gauge(
@@ -172,12 +173,9 @@ def route_completion(
 
     if scenario == "budget_spike":
         input_tokens = random.randint(22000, 28000)
-        out_upper = min(4800, max_tokens) if max_tokens >= 3500 else max_tokens
-        out_lower = min(3500, out_upper)
+        out_upper = min(4800, max_tokens)
+        out_lower = min(3500, max(1, int(out_upper * 0.75)))
         output_tokens = random.randint(out_lower, out_upper)
-        # Ensure spike scenario visibly triggers the $15/hr burn-rate alert on default max_tokens.
-        if max_tokens >= 4000 and served_model == "llama-3.1-8b-local":
-            served_model = "gpt-4o"
     else:
         base_in = max(len(prompt.split()) * 2, 120)
         input_tokens = base_in + random.randint(80, 420)
@@ -219,7 +217,7 @@ async def _background_loop() -> None:
         ("code-assistant", "gpt-4o", "normal"),
         ("support-bot", "gpt-4o-mini", "normal"),
         ("internal-rag", "gpt-4o-mini", "primary_429_fallback"),
-        ("support-bot", "gpt-4o-mini", "normal"),
+        ("support-bot", "llama-3.1-8b-local", "normal"),
         ("code-assistant", "claude-3-5-sonnet", "normal"),
         ("support-bot", "gpt-4o-mini", "normal"),
     )

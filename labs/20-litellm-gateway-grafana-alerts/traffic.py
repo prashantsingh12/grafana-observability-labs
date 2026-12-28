@@ -22,6 +22,8 @@ def main() -> None:
         default="mixed",
     )
     args = parser.parse_args()
+    if args.count < 1:
+        parser.error("--count must be >= 1")
 
     succeeded = 0
     total_cost = 0.0

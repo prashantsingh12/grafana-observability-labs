@@ -9,7 +9,7 @@ groups:
       - uid: lab20-spend-spike
         title: AIGatewayHourlySpendSpike
         condition: C
-        # Fast 30s pending window for local demo; production typically uses 5m-15m.
+        # Evaluation-driven pending period (~30s, checked every 20s); production uses 5m-15m.
         for: 30s
         # Do NOT hide missing telemetry or broken scrapes with OK in production!
         noDataState: NoData
@@ -20,7 +20,7 @@ groups:
           category: ai-finops
         annotations:
           summary: "AI gateway projected spend exceeds $15/hr"
-          description: "Runaway token consumption detected across teams. Inspect team breakdown in Lab 20 dashboard and cap virtual-key budgets or force fallback to lower-cost models."
+          description: "Two-minute rolling spend rate extrapolated to 1 hour exceeds $15/hr. Inspect team breakdown in Lab 20 dashboard and enforce virtual-key budgets or cheaper fallbacks."
         data:
           - refId: A
             relativeTimeRange:
@@ -69,7 +69,7 @@ groups:
           service: litellm-gateway
           category: reliability
         annotations:
-          summary: "AI gateway fallback rate exceeds 25% of requests"
+          summary: "AI gateway fallback events exceed 25% of requests"
           description: "Primary LLM provider errors (429/503) are forcing heavy failover to backup models. Expect higher latency and potentially higher token cost."
         data:
           - refId: A
@@ -79,7 +79,8 @@ groups:
             datasourceUid: prometheus
             model:
               refId: A
-              expr: '100 * sum(rate(litellm_fallback_events_total[2m])) / clamp_min(sum(rate(litellm_proxy_total_requests_metric_total[2m])), 0.001)'
+              # Default numerator (NOT denominator!) to 0 so zero fallbacks never trigger false NoData.
+              expr: '100 * (sum(rate(litellm_fallback_events_total[2m])) or on() vector(0)) / clamp_min(sum(rate(litellm_proxy_total_requests_metric_total[2m])), 0.001)'
               instant: true
           - refId: B
             relativeTimeRange:
@@ -105,5 +106,55 @@ groups:
                     params:
                       - 25
                     type: gt
+                  operator:
+                    type: and
+
+      - uid: lab20-target-down
+        title: AIGatewayTargetDown
+        condition: C
+        for: 30s
+        noDataState: NoData
+        execErrState: Error
+        labels:
+          severity: critical
+          service: litellm-gateway
+          category: availability
+        annotations:
+          summary: "AI gateway Prometheus scrape target is down"
+          description: "Prometheus cannot scrape litellm-gateway:4000 (up < 1). Check container health, network reachability, and /metrics auth."
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'up{job="litellm_gateway"}'
+              instant: true
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    params:
+                      - 1
+                    type: lt
                   operator:
                     type: and
