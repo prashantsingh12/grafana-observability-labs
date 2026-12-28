@@ -1,0 +1,58 @@
+volumes:
+  llm-logs:
+  loki-data:
+
+services:
+  app:
+    build: ./app
+    container_name: lab19-llm-gateway
+    environment:
+      - APP_ENV=local
+      - LOG_FILE=/var/log/llm-gateway/app.log
+      - SIMULATE_BACKGROUND=true
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - llm-logs:/var/log/llm-gateway
+
+  loki:
+    image: grafana/loki:3.3.2
+    container_name: lab19-loki
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    ports:
+      - "127.0.0.1:3100:3100"
+    volumes:
+      - ./loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki-data:/loki
+
+  alloy:
+    image: grafana/alloy:v1.5.1
+    container_name: lab19-alloy
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    ports:
+      - "127.0.0.1:12345:12345"
+    volumes:
+      - ./config.alloy:/etc/alloy/config.alloy:ro
+      - llm-logs:/var/log/llm-gateway:ro
+    depends_on:
+      - app
+      - loki
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: lab19-grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      # Local lab convenience only — set GF_AUTH_ANONYMOUS_ENABLED=false in production.
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - loki

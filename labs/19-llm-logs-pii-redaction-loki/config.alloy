@@ -1,0 +1,77 @@
+// Grafana Alloy pipeline for Lab 19:
+// Tail JSON LLM logs -> Layer 2 PII redaction -> Parse JSON -> Low-cardinality labels -> Loki
+
+local.file_match "llm_logs" {
+  path_targets = [{"__path__" = "/var/log/llm-gateway/*.log"}]
+  sync_period  = "5s"
+}
+
+loki.source.file "llm_gateway" {
+  targets    = local.file_match.llm_logs.targets
+  forward_to = [loki.process.redact_and_parse.receiver]
+}
+
+loki.process "redact_and_parse" {
+  // Layer 2 (Collector-side) defense-in-depth PII scrubbing.
+  // Runs BEFORE stage.json so even unredacted third-party SDK lines never enter Loki raw.
+  // Each expression uses a RE2 capture group (...) because Alloy replaces the captured group.
+
+  stage.replace {
+    expression = "([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,})"
+    replace    = "[ALLOY_REDACTED_EMAIL]"
+  }
+
+  stage.replace {
+    expression = "(\\b\\d{3}-\\d{2}-\\d{4}\\b)"
+    replace    = "[ALLOY_REDACTED_SSN]"
+  }
+
+  stage.replace {
+    expression = "(\\+?1?[-.\\s]?\\(?\\d{3}\\)?[-.\\s]\\d{3}[-.\\s]\\d{4})"
+    replace    = "[ALLOY_REDACTED_PHONE]"
+  }
+
+  stage.replace {
+    expression = "(sk-[A-Za-z0-9_-]{12,}|Bearer\\s+[A-Za-z0-9._-]{12,})"
+    replace    = "[ALLOY_REDACTED_API_KEY]"
+  }
+
+  // Parse structured JSON fields AFTER redaction.
+  stage.json {
+    expressions = {
+      level      = "level",
+      service    = "service",
+      env        = "env",
+      event      = "event",
+      model      = "model",
+      request_id = "request_id",
+    }
+  }
+
+  // Promote ONLY low-cardinality fields into Loki index labels.
+  // NEVER promote request_id or user_id as labels — that explodes Loki stream count!
+  stage.labels {
+    values = {
+      level   = "",
+      service = "",
+      env     = "",
+      event   = "",
+      model   = "",
+    }
+  }
+
+  // Attach high-cardinality request_id safely as Loki structured metadata (no index explosion).
+  stage.structured_metadata {
+    values = {
+      request_id = "",
+    }
+  }
+
+  forward_to = [loki.write.local_loki.receiver]
+}
+
+loki.write "local_loki" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
