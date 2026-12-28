@@ -53,7 +53,7 @@ Run the unit tests inside the container:
 docker compose exec app python -m unittest -v test_redaction.py
 ```
 
-*(Note: Running `python -m unittest -v test_redaction.py` on the host inside `app/` also runs the 4th test verifying `config.alloy`'s RE2 `stage.replace` capture groups directly!)*
+*(Note: Running `python -m unittest -v test_redaction.py` on the host inside `app/` runs all 8 tests—including the 2 tests verifying `config.alloy`'s RE2 `stage.replace` capture groups directly!)*
 
 ## Verify in Grafana & LogQL
 
