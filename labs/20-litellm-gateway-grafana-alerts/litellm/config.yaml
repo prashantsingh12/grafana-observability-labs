@@ -1,0 +1,38 @@
+# Production Reference Config for Real LiteLLM Proxy
+# This lab runs a key-free simulator exposing matching Prometheus metric names.
+# When moving to production, run:
+#   export PROMETHEUS_MULTIPROC_DIR=/tmp/prometheus_multiproc
+#   mkdir -p /tmp/prometheus_multiproc
+#   litellm --config litellm/config.yaml --num_workers 4 --prometheus_metrics_port 4001
+
+model_list:
+  - model_name: gpt-4o
+    litellm_params:
+      model: openai/gpt-4o
+      api_key: os.environ/OPENAI_API_KEY
+  - model_name: claude-3-5-sonnet
+    litellm_params:
+      model: anthropic/claude-3-5-sonnet-20241022
+      api_key: os.environ/ANTHROPIC_API_KEY
+  - model_name: gpt-4o-mini
+    litellm_params:
+      model: openai/gpt-4o-mini
+      api_key: os.environ/OPENAI_API_KEY
+  - model_name: llama-3.1-8b-local
+    litellm_params:
+      model: ollama/llama3.1:8b
+      api_base: http://ollama:11434
+
+router_settings:
+  routing_strategy: simple-shuffle
+  num_retries: 2
+  timeout: 30
+  fallbacks:
+    - gpt-4o: ["claude-3-5-sonnet", "gpt-4o-mini"]
+    - claude-3-5-sonnet: ["gpt-4o-mini"]
+    - gpt-4o-mini: ["llama-3.1-8b-local"]
+
+litellm_settings:
+  callbacks: ["prometheus"]
+  # Keep labels low-cardinality; never expose raw API keys or user_id without budget planning.
+  prometheus_initialize_budget_metrics: false

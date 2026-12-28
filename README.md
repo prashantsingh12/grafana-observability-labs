@@ -61,4 +61,4 @@ Every lab is built so a first-time learner can clone and run it locally with zer
 | 17 | Module 5: LLM & AI Observability | Production | [17-llm-metrics-ttft-cost-grafana](labs/17-llm-metrics-ttft-cost-grafana) | Ready |
 | 18 | Module 5: LLM & AI Observability | Production | [18-llm-tracing-rag-otel-tempo](labs/18-llm-tracing-rag-otel-tempo) | Ready |
 | 19 | Module 5: LLM & AI Observability | Production | [19-llm-logs-pii-redaction-loki](labs/19-llm-logs-pii-redaction-loki) | Ready |
-| 20 | Module 5: LLM & AI Observability | Production | `20-litellm-gateway-grafana-alerts` | Upcoming |
+| 20 | Module 5: LLM & AI Observability | Production | [20-litellm-gateway-grafana-alerts](labs/20-litellm-gateway-grafana-alerts) | Ready |

@@ -1,0 +1,47 @@
+volumes:
+  prometheus-data:
+
+services:
+  litellm-gateway:
+    build: ./app
+    container_name: lab20-litellm-gateway
+    environment:
+      - SIMULATE_BACKGROUND=true
+    ports:
+      - "127.0.0.1:4000:4000"
+
+  webhook:
+    build: ./webhook
+    container_name: lab20-alert-webhook
+    ports:
+      - "127.0.0.1:5001:5001"
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    container_name: lab20-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      - litellm-gateway
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: lab20-grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      # Local lab convenience only — set GF_AUTH_ANONYMOUS_ENABLED=false in production.
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+      - webhook
