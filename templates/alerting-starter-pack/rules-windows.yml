@@ -1,0 +1,175 @@
+# Grafana 13.4 Starter Alert Template — Windows Hosts (windows_exporter v0.31+)
+# Drop into Grafana's provisioning/alerting/ directory.
+# Customize:
+#   1. datasourceUid: replace "prometheus" with your Prometheus datasource UID if different.
+#   2. job="windows_host": replace with your scrape job name in prometheus.yml.
+#   3. Thresholds (params) and pending windows (for) to match your service needs.
+# Note: uses windows_exporter v0.31+ metric names (windows_memory_physical_* replaced old cs/os metrics).
+
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: windows-host-alerts
+    folder: Infrastructure Alerts
+    interval: 1m
+    rules:
+      - uid: tpl-win-high-cpu
+        title: WindowsHighCPU
+        condition: C
+        for: 5m
+        noDataState: NoData
+        execErrState: Error
+        labels:
+          severity: warning
+          team: ops
+          category: cpu
+        annotations:
+          summary: 'High CPU on {{ $labels.instance }} ({{ printf "%.1f" $values.A.Value }}%)'
+          description: "Windows CPU usage stayed above 85% for 5 minutes. Check Task Manager / top processes."
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus # Replace with your Prometheus datasource UID if different
+            model:
+              refId: A
+              expr: '100 - (avg by (instance) (rate(windows_cpu_time_total{job="windows_host", mode="idle"}[5m])) * 100)'
+              instant: true
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    params:
+                      - 85
+                    type: gt
+                  operator:
+                    type: and
+
+      - uid: tpl-win-high-memory
+        title: WindowsHighMemory
+        condition: C
+        for: 5m
+        noDataState: NoData
+        execErrState: Error
+        labels:
+          severity: warning
+          team: ops
+          category: memory
+        annotations:
+          summary: 'High memory on {{ $labels.instance }} ({{ printf "%.1f" $values.A.Value }}%)'
+          description: "Windows physical memory usage stayed above 85% for 5 minutes. Check memory-heavy services."
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus # Replace with your Prometheus datasource UID if different
+            model:
+              refId: A
+              expr: '100 - (100 * windows_memory_physical_free_bytes{job="windows_host"} / clamp_min(windows_memory_physical_total_bytes{job="windows_host"}, 1))'
+              instant: true
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    params:
+                      - 85
+                    type: gt
+                  operator:
+                    type: and
+
+      - uid: tpl-win-high-disk
+        title: WindowsDiskSpaceHigh
+        condition: C
+        for: 10m
+        noDataState: NoData
+        execErrState: Error
+        labels:
+          severity: critical
+          team: ops
+          category: disk
+        annotations:
+          summary: 'Low disk space on {{ $labels.instance }} {{ $labels.volume }} ({{ printf "%.1f" $values.A.Value }}% used)'
+          description: "Logical volume exceeded 80% used for 10 minutes. Clean temp files, rotate logs, or expand storage."
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus # Replace with your Prometheus datasource UID if different
+            model:
+              refId: A
+              expr: '100 - (100 * windows_logical_disk_free_bytes{job="windows_host", volume!~"HarddiskVolume.*"} / clamp_min(windows_logical_disk_size_bytes{job="windows_host", volume!~"HarddiskVolume.*"}, 1))'
+              instant: true
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    params:
+                      - 80
+                    type: gt
+                  operator:
+                    type: and
+
+      - uid: tpl-win-host-down
+        title: WindowsHostDown
+        condition: C
+        for: 2m
+        noDataState: NoData
+        execErrState: Error
+        labels:
+          severity: critical
+          team: ops
+          category: availability
+        annotations:
+          summary: 'Windows host unreachable: {{ $labels.instance }}'
+          description: "Prometheus failed to scrape windows_exporter (up < 1) for 2 minutes. Check host power, network, and exporter service."
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus # Replace with your Prometheus datasource UID if different
+            model:
+              refId: A
+              expr: 'up{job="windows_host"}'
+              instant: true
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    params:
+                      - 1
+                    type: lt
+                  operator:
+                    type: and

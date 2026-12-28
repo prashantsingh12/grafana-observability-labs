@@ -68,3 +68,7 @@ Every lab is built so a first-time learner can clone and run it locally with zer
 | # | Topic | Difficulty | Lab Folder | Status |
 |---|---|---|---|---|
 | Bonus 01 | Alerting Fundamentals (UI) | Beginner | [bonus-01-grafana-alerting-101-ui-guide](labs/bonus-01-grafana-alerting-101-ui-guide) | Ready |
+
+## Reusable Production Templates
+
+- **[Alerting Starter Pack (Grafana 13.4)](templates/alerting-starter-pack):** Drop-in YAML templates for **CPU, Memory, Disk, Response Time (p95), HTTP 5xx, and Host Down** across Windows (`windows_exporter` v0.31+), Linux (`node_exporter`), and APIs—plus reusable contact points, policies, and message templates.

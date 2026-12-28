@@ -1,0 +1,174 @@
+# Grafana 13.4 Starter Alert Template — Linux Hosts (node_exporter)
+# Drop into Grafana's provisioning/alerting/ directory.
+# Customize:
+#   1. datasourceUid: replace "prometheus" with your Prometheus datasource UID if different.
+#   2. job="node_exporter": replace with your scrape job name in prometheus.yml.
+#   3. Thresholds (params) and pending windows (for) to match your service needs.
+
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: linux-host-alerts
+    folder: Infrastructure Alerts
+    interval: 1m
+    rules:
+      - uid: tpl-linux-high-cpu
+        title: LinuxHighCPU
+        condition: C
+        for: 5m
+        noDataState: NoData
+        execErrState: Error
+        labels:
+          severity: warning
+          team: ops
+          category: cpu
+        annotations:
+          summary: 'High CPU on {{ $labels.instance }} ({{ printf "%.1f" $values.A.Value }}%)'
+          description: "Linux CPU usage stayed above 85% for 5 minutes. Inspect top/htop and recent deployments."
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus # Replace with your Prometheus datasource UID if different
+            model:
+              refId: A
+              expr: '100 - (avg by (instance) (rate(node_cpu_seconds_total{job="node_exporter", mode="idle"}[5m])) * 100)'
+              instant: true
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    params:
+                      - 85
+                    type: gt
+                  operator:
+                    type: and
+
+      - uid: tpl-linux-high-memory
+        title: LinuxHighMemory
+        condition: C
+        for: 5m
+        noDataState: NoData
+        execErrState: Error
+        labels:
+          severity: warning
+          team: ops
+          category: memory
+        annotations:
+          summary: 'High memory on {{ $labels.instance }} ({{ printf "%.1f" $values.A.Value }}%)'
+          description: "Linux memory utilization stayed above 85% for 5 minutes based on MemAvailable."
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus # Replace with your Prometheus datasource UID if different
+            model:
+              refId: A
+              expr: '100 * (1 - (node_memory_MemAvailable_bytes{job="node_exporter"} / clamp_min(node_memory_MemTotal_bytes{job="node_exporter"}, 1)))'
+              instant: true
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    params:
+                      - 85
+                    type: gt
+                  operator:
+                    type: and
+
+      - uid: tpl-linux-high-disk
+        title: LinuxDiskSpaceHigh
+        condition: C
+        for: 10m
+        noDataState: NoData
+        execErrState: Error
+        labels:
+          severity: critical
+          team: ops
+          category: disk
+        annotations:
+          summary: 'Low disk space on {{ $labels.instance }} {{ $labels.mountpoint }} ({{ printf "%.1f" $values.A.Value }}% used)'
+          description: "Linux filesystem exceeded 80% used for 10 minutes. Clean logs/caches or grow the volume."
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus # Replace with your Prometheus datasource UID if different
+            model:
+              refId: A
+              expr: '100 * (1 - (node_filesystem_avail_bytes{job="node_exporter", fstype!~"tmpfs|overlay|squashfs|nsfs"} / clamp_min(node_filesystem_size_bytes{job="node_exporter", fstype!~"tmpfs|overlay|squashfs|nsfs"}, 1)))'
+              instant: true
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    params:
+                      - 80
+                    type: gt
+                  operator:
+                    type: and
+
+      - uid: tpl-linux-host-down
+        title: LinuxHostDown
+        condition: C
+        for: 2m
+        noDataState: NoData
+        execErrState: Error
+        labels:
+          severity: critical
+          team: ops
+          category: availability
+        annotations:
+          summary: 'Linux host unreachable: {{ $labels.instance }}'
+          description: "Prometheus failed to scrape node_exporter (up < 1) for 2 minutes. Check host reachability and service status."
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus # Replace with your Prometheus datasource UID if different
+            model:
+              refId: A
+              expr: 'up{job="node_exporter"}'
+              instant: true
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    params:
+                      - 1
+                    type: lt
+                  operator:
+                    type: and

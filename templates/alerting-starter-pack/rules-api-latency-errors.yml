@@ -1,0 +1,95 @@
+# Grafana 13.4 Starter Alert Template — Web / API Response Time & 5xx Errors
+# Drop into Grafana's provisioning/alerting/ directory.
+# Expects standard Prometheus HTTP histogram/counter metrics:
+#   - http_request_duration_seconds_bucket (with le and job labels)
+#   - http_requests_total (with status and job labels)
+# Customize datasourceUid, metric names, and thresholds for your framework/exporter.
+
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: api-slo-alerts
+    folder: Application Alerts
+    interval: 1m
+    rules:
+      - uid: tpl-api-p95-latency
+        title: APIHighResponseTimeP95
+        condition: C
+        for: 5m
+        noDataState: NoData
+        execErrState: Error
+        labels:
+          severity: warning
+          team: ops
+          category: latency
+        annotations:
+          summary: 'Slow p95 response time on {{ $labels.job }} ({{ printf "%.2f" $values.A.Value }}s)'
+          description: "95th-percentile HTTP response time stayed above 1.0s for 5 minutes. Check slow DB queries, downstream APIs, or CPU saturation."
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus # Replace with your Prometheus datasource UID if different
+            model:
+              refId: A
+              expr: 'histogram_quantile(0.95, sum by (le, job) (rate(http_request_duration_seconds_bucket[5m])))'
+              instant: true
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    params:
+                      - 1.0
+                    type: gt
+                  operator:
+                    type: and
+
+      - uid: tpl-api-5xx-rate
+        title: APIHigh5xxErrorRate
+        condition: C
+        for: 3m
+        noDataState: NoData
+        execErrState: Error
+        labels:
+          severity: critical
+          team: ops
+          category: errors
+        annotations:
+          summary: 'High HTTP 5xx rate on {{ $labels.job }} ({{ printf "%.1f" $values.A.Value }}%)'
+          description: "HTTP 5xx error ratio stayed above 5% for 3 minutes. Check application logs, recent releases, and dependency health."
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus # Replace with your Prometheus datasource UID if different
+            model:
+              refId: A
+              # Defaults numerator (not denominator) to 0 when traffic exists with zero 5xx errors.
+              expr: '100 * (sum by (job) (rate(http_requests_total{status=~"5.."}[5m])) or on(job) (0 * sum by (job) (rate(http_requests_total[5m])))) / clamp_min(sum by (job) (rate(http_requests_total[5m])), 0.001)'
+              instant: true
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    params:
+                      - 5
+                    type: gt
+                  operator:
+                    type: and

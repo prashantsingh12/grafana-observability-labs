@@ -1,0 +1,25 @@
+# Grafana 13.4 Reusable Notification Message Templates
+# Used by ops-email (and optional Slack/Teams contact points) so every alert
+# (CPU, Memory, Disk, Response Time, 5xx, Host Down) formats cleanly and consistently.
+
+apiVersion: 1
+
+templates:
+  - orgId: 1
+    name: ops-alert-templates
+    template: |
+      {{ define "ops.title" -}}
+      [{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ .CommonLabels.alertname }} ({{ .CommonLabels.severity }})
+      {{- end }}
+
+      {{ define "ops.message" -}}
+      {{ range .Alerts -}}
+      Status: {{ .Status | toUpper }}
+      Alert: {{ .Labels.alertname }}
+      Severity: {{ .Labels.severity }}
+      Target: {{ if .Labels.instance }}{{ .Labels.instance }}{{ else }}{{ .Labels.job }}{{ end }}
+      Summary: {{ .Annotations.summary }}
+      Details: {{ .Annotations.description }}
+      ---
+      {{ end -}}
+      {{- end }}

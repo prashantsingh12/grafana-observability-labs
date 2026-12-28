@@ -1,0 +1,55 @@
+# Grafana 13.4 Starter Contact Points Template
+# NEVER hardcode real passwords, webhook URLs, or tokens in Git!
+# Grafana expands $ENV_VAR placeholders from environment variables at startup.
+# Required env vars for email delivery:
+#   ALERT_EMAIL, GF_SMTP_ENABLED=true, GF_SMTP_HOST, GF_SMTP_USER, GF_SMTP_PASSWORD, GF_SMTP_FROM_ADDRESS
+
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: ops-email
+    receivers:
+      - uid: tpl-cp-ops-email
+        type: email
+        disableResolveMessage: false
+        settings:
+          addresses: $ALERT_EMAIL
+          singleEmail: true
+          subject: '{{ template "ops.title" . }}'
+          message: '{{ template "ops.message" . }}'
+
+  # Optional: Uncomment to add Slack (set $SLACK_WEBHOOK_URL in env)
+  # - orgId: 1
+  #   name: ops-slack
+  #   receivers:
+  #     - uid: tpl-cp-ops-slack
+  #       type: slack
+  #       disableResolveMessage: false
+  #       settings:
+  #         url: $SLACK_WEBHOOK_URL
+  #         title: '{{ template "ops.title" . }}'
+  #         text: '{{ template "ops.message" . }}'
+
+  # Optional: Uncomment to add Microsoft Teams (set $TEAMS_WEBHOOK_URL in env)
+  # - orgId: 1
+  #   name: ops-teams
+  #   receivers:
+  #     - uid: tpl-cp-ops-teams
+  #       type: teams
+  #       disableResolveMessage: false
+  #       settings:
+  #         url: $TEAMS_WEBHOOK_URL
+  #         title: '{{ template "ops.title" . }}'
+  #         sectiontitle: '{{ template "ops.message" . }}'
+
+  # Optional: Uncomment to add a generic JSON webhook (set $ALERT_WEBHOOK_URL in env)
+  # - orgId: 1
+  #   name: ops-webhook
+  #   receivers:
+  #     - uid: tpl-cp-ops-webhook
+  #       type: webhook
+  #       disableResolveMessage: false
+  #       settings:
+  #         url: $ALERT_WEBHOOK_URL
+  #         httpMethod: POST
