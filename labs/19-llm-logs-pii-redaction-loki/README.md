@@ -58,19 +58,21 @@ docker compose exec app python -m unittest -v test_redaction.py
 ## Verify in Grafana & LogQL
 
 Open **`http://127.0.0.1:3000/d/lab19-llm-logs-pii`** and confirm:
-- **Raw PII Leaked** stays **`0`** (green).
-- **App Redacted** (`[APP_REDACTED_*]`) and **Alloy Redacted** (`[ALLOY_REDACTED_*]`) both show counts > 0.
-- Panel 5 shows `429` rate limits, `finish_reason="length"` truncated replies, and guardrail blocks.
+- **Raw PII Leaked** stays **`0`** (green) using structural RE2 patterns (catches any email, SSN, phone, or `sk-`/`Bearer` key).
+- **App Redacted (Layer 1)** (`[APP_REDACTED_*]`) and **Alloy Redacted (Layer 2)** (`[ALLOY_REDACTED_*]`) both show counts > 0.
+- **LLM Failure & Anomaly Rate (per minute)** and **LLM Errors: 429s, Truncated Replies & Guardrails** show `429` rate limits, `finish_reason="length"` truncated replies, and guardrail blocks.
+
+> **Why `json_logger` writes only to the file volume:** Raw `upstream_sdk_debug` lines are intentionally NOT echoed to container `stdout`/`stderr`, so `docker compose logs app` stays clean and Alloy is the single ingestion path. In production, remember that local log files/volumes still briefly hold whatever an app writes *before* Alloy scrubs it in transit—Layer 1 redaction remains mandatory!
 
 ## Teardown
 
-Stop containers while keeping stored logs in the named Loki volume:
+Stop containers while keeping stored logs (`loki-data`), raw app log files (`llm-logs`), and Alloy file positions (`alloy-data`, preventing duplicate replay on restart):
 
 ```bash
 docker compose down
 ```
 
-Stop containers **and delete** the named Loki volume (removes stored logs):
+Stop containers **and delete** all three named volumes (`llm-logs`, `alloy-data`, `loki-data`):
 
 ```bash
 docker compose down -v

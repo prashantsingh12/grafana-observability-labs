@@ -32,45 +32,58 @@ RAW_SECRETS = (
 
 
 def _extract_alloy_replace_stages(alloy_text: str) -> list[tuple[str, str]]:
-    """Parse stage.replace expression/replace pairs from config.alloy (quote-aware)."""
+    """Parse stage.replace expression/replace pairs from config.alloy (backtick + quoted)."""
     stages: list[tuple[str, str]] = []
-    kv_re = re.compile(r'(expression|replace)\s*=\s*"((?:\\.|[^"\\])*)"')
+    kv_re = re.compile(
+        r'(expression|replace)\s*=\s*(?:`([^`]*)`|"((?:\\.|[^"\\])*)")'
+    )
     for match in re.finditer(r"stage\.replace\s*\{", alloy_text):
         idx = match.end()
         depth = 1
-        in_str = False
+        in_str: str | None = None
         escaped = False
         while idx < len(alloy_text) and depth > 0:
             ch = alloy_text[idx]
-            if in_str:
+            if in_str == '"':
                 if escaped:
                     escaped = False
                 elif ch == "\\":
                     escaped = True
                 elif ch == '"':
-                    in_str = False
+                    in_str = None
+            elif in_str == "`":
+                if ch == "`":
+                    in_str = None
             else:
-                if ch == '"':
-                    in_str = True
+                if ch in ('"', "`"):
+                    in_str = ch
                 elif ch == "{":
                     depth += 1
                 elif ch == "}":
                     depth -= 1
             idx += 1
         block = alloy_text[match.end() : idx - 1]
-        pairs = {k: bytes(v, "utf-8").decode("unicode_escape") for k, v in kv_re.findall(block)}
+        pairs: dict[str, str] = {}
+        for key, raw_val, quoted_val in kv_re.findall(block):
+            if raw_val != "":
+                pairs[key] = raw_val
+            else:
+                pairs[key] = bytes(quoted_val, "utf-8").decode("unicode_escape")
         if "expression" in pairs and "replace" in pairs:
             stages.append((pairs["expression"], pairs["replace"]))
     return stages
 
 
 def _apply_alloy_stage_replace(line: str, expression: str, replacement: str) -> str:
-    """Emulate Grafana Alloy stage.replace behavior: replace each capture group span."""
+    """Emulate Grafana Alloy stage.replace: replace ONLY capture group 1 inside match."""
     pattern = re.compile(expression)
 
     def _sub(match: re.Match[str]) -> str:
         if match.lastindex:
-            return replacement
+            full = match.group(0)
+            s = match.start(1) - match.start(0)
+            e = match.end(1) - match.start(0)
+            return full[:s] + replacement + full[e:]
         return match.group(0)
 
     return pattern.sub(_sub, line)
@@ -91,6 +104,12 @@ class TestLlmLogsAndPiiRedaction(unittest.TestCase):
         self.logger.removeHandler(self.handler)
         self.handler.close()
         self.tmpdir.cleanup()
+
+    def _load_alloy_stages(self) -> list[tuple[str, str]]:
+        alloy_path = Path(__file__).resolve().parent.parent / "config.alloy"
+        if not alloy_path.exists():
+            self.skipTest("config.alloy is outside /app inside container image")
+        return _extract_alloy_replace_stages(alloy_path.read_text(encoding="utf-8"))
 
     def test_redact_pii_masks_all_four_types(self) -> None:
         masked, counts = gw_app.redact_pii(SYNTHETIC_PII)
@@ -131,12 +150,24 @@ class TestLlmLogsAndPiiRedaction(unittest.TestCase):
         for secret in RAW_SECRETS:
             self.assertNotIn(secret, layer1["message"])
 
+    def test_small_max_tokens_does_not_crash(self) -> None:
+        r_ok = gw_app.handle_chat(
+            "Short reply",
+            scenario="ok",
+            max_tokens=50,
+            target_logger=self.logger,
+        )
+        r_pii = gw_app.handle_chat(
+            SYNTHETIC_PII,
+            scenario="pii_leak",
+            max_tokens=20,
+            target_logger=self.logger,
+        )
+        self.assertEqual(r_ok["http_status"], 200)
+        self.assertEqual(r_pii["http_status"], 200)
+
     def test_alloy_re2_capture_groups_scrub_unredacted_line_and_keep_valid_json(self) -> None:
-        alloy_path = Path(__file__).resolve().parent.parent / "config.alloy"
-        if not alloy_path.exists():
-            # Inside the container image, only app/ files are copied.
-            self.skipTest("config.alloy is outside /app inside container image")
-        stages = _extract_alloy_replace_stages(alloy_path.read_text(encoding="utf-8"))
+        stages = self._load_alloy_stages()
         self.assertEqual(len(stages), 4)
 
         gw_app.handle_chat(SYNTHETIC_PII, scenario="pii_leak", target_logger=self.logger)
@@ -160,6 +191,20 @@ class TestLlmLogsAndPiiRedaction(unittest.TestCase):
 
         parsed = json.loads(scrubbed)
         self.assertEqual(parsed["event"], "upstream_sdk_debug")
+
+    def test_alloy_regexes_preserve_benign_words_spacing_and_long_numeric_ids(self) -> None:
+        stages = self._load_alloy_stages()
+
+        def scrub(s: str) -> str:
+            out = s
+            for expr, repl in stages:
+                out = _apply_alloy_stage_replace(out, expr, repl)
+            return out
+
+        benign = "task-orchestrator-01 disk-nvme0n1-volume flask-llm-gateway Order 999415-555-019999"
+        self.assertEqual(scrub(benign), benign)
+        self.assertEqual(scrub("Call 415-555-0199 now"), "Call [ALLOY_REDACTED_PHONE] now")
+        self.assertEqual(scrub("(415)555-0199"), "[ALLOY_REDACTED_PHONE]")
 
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@ import re
 import uuid
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 VALID_SCENARIOS = ("ok", "rate_limit", "truncated", "guardrail_block", "pii_leak")
 SIMULATE_BACKGROUND = os.getenv("SIMULATE_BACKGROUND", "true").strip().lower() == "true"
@@ -35,7 +35,7 @@ PII_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
     ),
     (
         "phone",
-        re.compile(r"(?<!\d)(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}(?!\d)"),
+        re.compile(r"(?<!\d)(?:\+?1[-.\s])?(?:\(\d{3}\)[-.\s]?|\d{3}[-.\s])\d{3}[-.\s]\d{4}(?!\d)"),
         "[APP_REDACTED_PHONE]",
     ),
     (
@@ -56,6 +56,10 @@ def _build_json_logger(log_path: str) -> logging.Logger:
     log.setLevel(logging.INFO)
     log.propagate = False
     if not log.handlers:
+        # Write JSON logs solely to the shared rotating file tailed by Alloy so raw
+        # `upstream_sdk_debug` lines never bypass Alloy into Docker stdout/stderr.
+        # Production note: for multi-worker `uvicorn --workers > 1`, use a log queue
+        # or structured stdout driver instead of RotatingFileHandler.
         file_handler = RotatingFileHandler(
             log_path,
             maxBytes=5 * 1024 * 1024,
@@ -64,10 +68,6 @@ def _build_json_logger(log_path: str) -> logging.Logger:
         )
         file_handler.setFormatter(logging.Formatter("%(message)s"))
         log.addHandler(file_handler)
-
-        stream_handler = logging.StreamHandler()
-        stream_handler.setFormatter(logging.Formatter("%(message)s"))
-        log.addHandler(stream_handler)
     return log
 
 
@@ -120,7 +120,9 @@ def handle_chat(
     }
 
     if scenario == "ok":
-        output_tokens = random.randint(80, min(220, max_tokens))
+        upper = min(220, max_tokens)
+        lower = min(80, upper)
+        output_tokens = random.randint(lower, upper)
         latency_ms = round(random.uniform(320.0, 680.0), 1)
         _write_log(
             {
@@ -227,7 +229,9 @@ def handle_chat(
 
     # scenario == "pii_leak": demonstrate BOTH Layer 1 (App) and Layer 2 (Alloy) redaction.
     latency_ms = round(random.uniform(350.0, 620.0), 1)
-    output_tokens = random.randint(70, 140)
+    upper = min(140, max_tokens)
+    lower = min(70, upper)
+    output_tokens = random.randint(lower, upper)
     # Layer 1: our application logger scrubs the prompt BEFORE writing the log line.
     _write_log(
         {
@@ -317,7 +321,7 @@ class ChatRequest(BaseModel):
     prompt: str = "Summarize our 30-day return policy in two sentences."
     model: str = "gpt-4o-mini"
     scenario: str = "ok"
-    max_tokens: int = 512
+    max_tokens: int = Field(default=512, ge=1, le=32768)
 
 
 @app.get("/health")

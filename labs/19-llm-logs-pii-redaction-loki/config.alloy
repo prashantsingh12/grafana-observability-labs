@@ -1,5 +1,5 @@
 // Grafana Alloy pipeline for Lab 19:
-// Tail JSON LLM logs -> Layer 2 PII redaction -> Parse JSON -> Low-cardinality labels -> Loki
+// Tail JSON LLM logs -> Layer 2 PII redaction -> Parse JSON -> Timestamp -> Labels -> Loki
 
 local.file_match "llm_logs" {
   path_targets = [{"__path__" = "/var/log/llm-gateway/*.log"}]
@@ -14,31 +14,35 @@ loki.source.file "llm_gateway" {
 loki.process "redact_and_parse" {
   // Layer 2 (Collector-side) defense-in-depth PII scrubbing.
   // Runs BEFORE stage.json so even unredacted third-party SDK lines never enter Loki raw.
-  // Each expression uses a RE2 capture group (...) because Alloy replaces the captured group.
+  // Raw backtick strings avoid double-escaping backslashes; Alloy replaces ONLY capture group (...).
 
   stage.replace {
-    expression = "([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,})"
+    expression = `([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})`
     replace    = "[ALLOY_REDACTED_EMAIL]"
   }
 
   stage.replace {
-    expression = "(\\b\\d{3}-\\d{2}-\\d{4}\\b)"
+    expression = `(\b\d{3}-\d{2}-\d{4}\b)`
     replace    = "[ALLOY_REDACTED_SSN]"
   }
 
+  // Non-digit boundaries stay OUTSIDE capture group (...) so spaces/delimiters are preserved
+  // and longer numeric order IDs (e.g., 999415-555-019999) are never corrupted.
   stage.replace {
-    expression = "(\\+?1?[-.\\s]?\\(?\\d{3}\\)?[-.\\s]\\d{3}[-.\\s]\\d{4})"
+    expression = `(?:^|[^0-9])((?:\+?1[-.\s])?(?:\(\d{3}\)[-.\s]?|\d{3}[-.\s])\d{3}[-.\s]\d{4})(?:$|[^0-9])`
     replace    = "[ALLOY_REDACTED_PHONE]"
   }
 
+  // Word boundaries prevent corrupting benign words ending in sk- (e.g., task-orchestrator-01).
   stage.replace {
-    expression = "(sk-[A-Za-z0-9_-]{12,}|Bearer\\s+[A-Za-z0-9._-]{12,})"
+    expression = `(\b(?:sk-[A-Za-z0-9_-]{12,}|Bearer\s+[A-Za-z0-9._-]{12,})\b)`
     replace    = "[ALLOY_REDACTED_API_KEY]"
   }
 
   // Parse structured JSON fields AFTER redaction.
   stage.json {
     expressions = {
+      ts         = "ts",
       level      = "level",
       service    = "service",
       env        = "env",
@@ -46,6 +50,12 @@ loki.process "redact_and_parse" {
       model      = "model",
       request_id = "request_id",
     }
+  }
+
+  // Preserve original application event timestamp so restarts never stamp old lines with current time.
+  stage.timestamp {
+    source = "ts"
+    format = "RFC3339Nano"
   }
 
   // Promote ONLY low-cardinality fields into Loki index labels.
