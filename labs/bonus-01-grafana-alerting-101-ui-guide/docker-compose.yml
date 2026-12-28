@@ -26,7 +26,7 @@ services:
       - server-sim
 
   grafana:
-    image: grafana/grafana:11.4.0
+    image: grafana/grafana:13.4.1
     # NOTE: Anonymous Admin is strictly for local sandbox learning.
     # Always set GF_AUTH_ANONYMOUS_ENABLED=false in production!
     environment:
