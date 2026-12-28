@@ -18,7 +18,7 @@
       "gridPos": { "h": 4, "w": 24, "x": 0, "y": 0 },
       "options": {
         "mode": "markdown",
-        "content": "**4 UI Steps (Left Menu -> Alerting):** `1. Contact points` (`Ops-Webhook` -> `http://webhook:5001/alerts`)  ->  `2. Notification policies` (`team = ops`)  ->  `3. Alert rules` (`HighServerCPU > 80%`, `for: 30s`)  ->  `4. Silences` (maintenance pause).\n\n**Simulate a CPU Spike:** `python trigger.py --mode spike` (`web-01` jumps to 92%, `db-01` stays ~34%).  **Recover:** `python trigger.py --mode recover`.  **Webhook Log:** `http://127.0.0.1:5001/alerts`."
+        "content": "**6 UI Steps (Left Menu -> Alerting):** `1. Contact point` (`Ops-Webhook` -> `http://webhook:5001/alerts`) -> `2. Notification policy` (`team = ops`) -> `3. Alert rule` (`HighServerCPU > 80%`, `Advanced options -> Preview routing`) -> `4. Spike / Fire / Recover` -> `5. Silence & Time intervals` -> `6. Export YAML`.\n\n**Simulate CPU Spike:** `python trigger.py --mode spike` (sets `web-01` gauge to 92%, `db-01` stays ~34%; confirm `FIRING` via `--mode status` first!). **Recover:** `python trigger.py --mode recover`. **Webhook Log:** `http://127.0.0.1:5001/alerts`."
       }
     },
     {

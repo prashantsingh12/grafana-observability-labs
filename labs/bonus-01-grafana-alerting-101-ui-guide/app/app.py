@@ -88,11 +88,14 @@ class ServerMetrics:
         if errors > 0:
             self.http_errors_total.labels(host=host, env=ENV).inc(errors)
 
+        current_mem = self.registry.get_sample_value(
+            "server_memory_usage_percent", {"host": host, "env": ENV}
+        )
         return {
             "host": host,
             "env": ENV,
             "cpu_percent": self.pinned_cpu[host],
-            "memory_percent": self.pinned_memory.get(host, BASELINE_MEMORY[host]),
+            "memory_percent": BASELINE_MEMORY[host] if current_mem is None else float(current_mem),
             "errors_added": errors,
         }
 
@@ -103,7 +106,7 @@ class ServerMetrics:
         for host in HOSTS:
             self.cpu_percent.labels(host=host, env=ENV).set(BASELINE_CPU[host])
             self.memory_percent.labels(host=host, env=ENV).set(BASELINE_MEMORY[host])
-            # Pre-initialize counter series to 0 so fresh-start rate() works immediately.
+            # Initialize counter series at 0 so the first Prometheus scrape establishes a baseline.
             self.http_errors_total.labels(host=host, env=ENV).inc(0)
             snapshot[host] = {
                 "cpu_percent": BASELINE_CPU[host],
@@ -142,7 +145,7 @@ class ServerMetrics:
                 "cpu_percent": 0.0 if cpu is None else float(cpu),
                 "memory_percent": 0.0 if mem is None else float(mem),
                 "http_errors_total": 0.0 if errs is None else float(errs),
-                "pinned": host in self.pinned_cpu,
+                "pinned": host in self.pinned_cpu or host in self.pinned_memory,
             }
         return out
 

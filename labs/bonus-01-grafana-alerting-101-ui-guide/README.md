@@ -2,7 +2,7 @@
 
 Coming from **SolarWinds or classic infrastructure monitoring**, setting up your first alert in Grafana can feel confusing because Grafana splits **one SolarWinds alert form** into **four separate building blocks**.
 
-This lab gives you a **completely unlocked Grafana 13.4.1 Alerting sandbox** (zero pre-provisioned alert YAML) with two simulated servers (`web-01` and `db-01`) and a local webhook receiver so you can click through every screen yourself, watch a real multi-dimensional alert fire, receive `Test` / `FIRING` / `RESOLVED` webhooks, and learn how to pause maintenance noise with **Silences** and **Time intervals**.
+This lab gives you a **completely unlocked Grafana 13.4.1 Alerting sandbox** (zero pre-provisioned alert YAML) with two simulated servers (`web-01` and `db-01`) and a local webhook receiver so you can click through every screen yourself, trigger a **simulated CPU spike**, watch a real multi-dimensional alert fire, receive `Test` / `FIRING` / `RESOLVED` webhooks, and learn how to pause maintenance noise with **Silences** and **Time intervals**.
 
 > **Local-only sandbox security:** All published ports bind to `127.0.0.1`, and anonymous Admin in Grafana is strictly for local learning. Always set `GF_AUTH_ANONYMOUS_ENABLED=false` and enforce TLS/RBAC in production.
 
@@ -13,7 +13,7 @@ This lab gives you a **completely unlocked Grafana 13.4.1 Alerting sandbox** (ze
 | Alert Action (Email / Webhook) | **Contact point** | *Where* notifications are sent |
 | Action Routing / Trigger Rules | **Notification policy** | *Which* alerts go to which Contact Point (matched by labels) |
 | Trigger Condition + Reset | **Alert rule (`A → C`)** | *When* a metric/log crosses a threshold |
-| Unmanage / Mute Node | **Silence** (or **Time interval**) | Pause notifications during maintenance |
+| Mute alerts during maintenance | **Silence** (one-time) or **Time interval** (recurring) | Pause notifications while evaluation continues |
 
 ## Prerequisites
 
@@ -35,14 +35,15 @@ docker compose up --build
 > - **Windows PowerShell:**
 >   `$env:GRAFANA_PORT=13000; $env:APP_PORT=18000; $env:PROMETHEUS_PORT=19090; $env:WEBHOOK_PORT=15001; docker compose up --build`
 >
-> When overriding ports, pass `--base-url http://127.0.0.1:18000 --webhook-url http://127.0.0.1:15001` to `trigger.py`.
+> When overriding ports, use those overridden host ports in **all** browser and readiness URLs below, and pass `--base-url http://127.0.0.1:18000 --webhook-url http://127.0.0.1:15001` to `trigger.py`. *(The internal Docker webhook URL inside Grafana stays `http://webhook:5001/alerts`.)*
 
-In a **second terminal**, verify endpoint readiness and confirm Prometheus has scraped `up == "1"`:
+In a **second terminal** (`cd grafana-observability-labs/labs/bonus-01-grafana-alerting-101-ui-guide`), verify **every** endpoint is ready and confirm Prometheus has scraped `up == "1"` *(use `curl.exe` on Windows PowerShell 5.1)*:
 
 ```bash
 curl -s http://127.0.0.1:8000/health
 curl -s http://127.0.0.1:9090/-/ready
 curl -s http://127.0.0.1:5001/health
+curl -s http://127.0.0.1:3000/api/health
 curl -s "http://127.0.0.1:9090/api/v1/query?query=up%7Bjob%3D%22server_sim%22%7D"
 ```
 
@@ -51,7 +52,7 @@ Open **`http://127.0.0.1:3000`** to view the starter **Server Health Sandbox** d
 ## Click-by-Click UI Checklist (Grafana 13.4.1)
 
 0. **Alerting home (`http://127.0.0.1:3000/alerting`):** Use the 3 free OSS cards (**Alert rules**, **Contact points**, **Notification policies**) or expand **Alerting** in the left sidebar (`Alert rules`, `Notification configuration`, `Silences`, `Active notifications`, `Settings`). *(On some editions, optional orange `Cloud` promo cards appear below—you can ignore them.)*
-1. **Contact point (`Alerting → Notification configuration → Contact points`):** Click **`+ New contact point`** → **Name** `Ops-Webhook`, **Integration** `Webhook`, **URL** `http://webhook:5001/alerts` → click **Test** → **Send test notification** *(verify HTTP 200)* → **Save contact point**. *(Before Step 2, Grafana shows an `Unused` badge—a helpful reminder!)*
+1. **Contact point (`Alerting → Notification configuration → Contact points`):** Click **`+ New contact point`** → **Name** `Ops-Webhook`, **Integration** `Webhook`, **URL** `http://webhook:5001/alerts` → click **Test** → **Send test notification** *(verify HTTP 200)* → **Save contact point**. *(Before Step 2, Grafana shows an `Unused` badge—indicating no policy or rule references it yet.)*
 2. **Notification policy (`Notification policies` tab):** Under **Default policy**, click **`+ Add route`** → **Matching labels**: `team` `=` `ops`, **Contact point** `Ops-Webhook`, toggle **Override general timings** (`Group wait` `10s`, `Group interval` `30s`, `Repeat interval` `1m`) → click **`Add route`**.
 3. **Alert rule (`Alerting → Alert rules`):** Click **`+ New alert rule`** (Grafana 13.4's **6-section editor**):
    - **1. Enter alert rule name:** `HighServerCPU`
@@ -63,19 +64,23 @@ Open **`http://127.0.0.1:3000`** to view the starter **Server Health Sandbox** d
    - **5. Configure notifications:** Toggle **`Advanced options`** ON to route via the default notification policy tree (click **`Preview routing`** to confirm `Ops-Webhook`!)
    - **6. Configure notification message:** **`Summary (optional)`**: `High CPU on {{ $labels.host }} ({{ printf "%.1f" $values.A.Value }}%)`
    - Click **`Save`**.
-4. **Silences & Export:**
-   - **Pause maintenance noise:** `Alerting → Silences` → **`Create silence`** → **`Matching labels *`** (e.g., `host = web-01`), **Duration**, **Comment \***, **Created By \*** → check **`Affected alert instances`** → **`Save silence`**. *(Use the **`Time intervals`** tab under `Notification configuration` for recurring schedules.)*
-   - **Export as GitOps YAML:** On `HighServerCPU`, click **`More` → `Export` → `With modifications` → `Export` → `YAML` (`Copy code` or `Download`)**.
-5. **Trigger a spike & recover:**
+4. **Trigger simulated CPU spike, verify `FIRING`, then recover & verify `RESOLVED`:**
+   ```bash
+   # Pin web-01 simulated CPU gauge to 92% (db-01 stays healthy at ~34%):
+   python trigger.py --mode spike
 
-```bash
-# Pin web-01 CPU to 92% (db-01 stays healthy at ~34%):
-python trigger.py --mode spike
+   # Wait ~40-60s and confirm the first FIRING webhook BEFORE recovering:
+   python trigger.py --mode status
+   # (Optional: leave the spike running ~3-4 min to observe repeat notifications.)
 
-# Wait ~40-60s, open HighServerCPU -> Instances tab, and inspect http://127.0.0.1:5001/alerts
-# Reset both hosts back to healthy baseline:
-python trigger.py --mode recover
-```
+   # Reset both hosts back to healthy baseline, then poll --mode status until RESOLVED arrives (~50s+):
+   python trigger.py --mode recover
+   python trigger.py --mode status
+   ```
+5. **Silences & Time intervals (after testing Step 4!):**
+   - **One-time Silence:** `Alerting → Silences` → **`Create silence`** → **`Matching labels *`** (e.g., `host = web-01`), **Duration**, **Comment \***, **Created By \*** → check **`Affected alert instances`** → **`Save silence`**. *Note:* Evaluation keeps running while notifications are muted. **Expire** the silence on `/alerting/silences` before re-testing `FIRING` webhooks!
+   - **Recurring maintenance (Time intervals):** Open `Notification configuration → Time intervals`, create an interval (e.g., Sunday `02:00–04:00`) with the intended **timezone**, edit the `team = ops` route, attach it under **Mute timings** *(not Active timings, which does the opposite!)*, and save.
+6. **Export YAML before teardown:** On `HighServerCPU`, click **`More` → `Export` → `With modifications` → `Export` → `YAML`** *(official docs also call this `Modify Export`)*. Note that exporting a rule group does **not** automatically export Contact points (`Export all` separately) or Notification policies—export your work before `docker compose down`, because this sandbox does not mount a persistent Grafana volume.
 
 Run unit tests inside the container:
 
@@ -86,6 +91,6 @@ docker compose exec server-sim python -m unittest -v test_app.py
 ## Teardown
 
 ```bash
-docker compose down      # keep prometheus-data
+docker compose down      # keep prometheus-data (Grafana UI state is ephemeral here)
 docker compose down -v   # remove containers and volume
 ```

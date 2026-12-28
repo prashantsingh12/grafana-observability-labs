@@ -39,11 +39,20 @@ def main() -> int:
         if args.mode == "spike":
             res = _request(f"{base}/simulate", method="POST", payload={"host": args.host, "cpu": args.cpu})
             print(json.dumps(res, indent=2))
-            print(f"\nPinned {args.host} CPU to {args.cpu:.1f}%. Wait ~40-60s for HighServerCPU to fire.")
+            if args.cpu > 80.0:
+                print(
+                    f"\nPinned {args.host} simulated CPU gauge to {args.cpu:.1f}%. "
+                    "Wait ~40-60s and confirm FIRING via --mode status before recovering."
+                )
+            else:
+                print(
+                    f"\nPinned {args.host} simulated CPU gauge to {args.cpu:.1f}% "
+                    "(below the 80% alert threshold)."
+                )
         elif args.mode == "recover":
             res = _request(f"{base}/reset", method="POST")
             print(json.dumps(res, indent=2))
-            print("\nReset both hosts to healthy baseline. Wait ~30-40s for RESOLVED webhook.")
+            print("\nReset both hosts to healthy baseline. Poll --mode status until the RESOLVED webhook arrives (~50s+).")
         else:
             health = _request(f"{base}/health")
             alerts = _request(f"{wh}/alerts")
@@ -51,8 +60,8 @@ def main() -> int:
             print(json.dumps(health, indent=2))
             print("\n=== Webhook Alerts Received ===")
             print(json.dumps(alerts, indent=2))
-    except urllib.error.URLError as exc:
-        print(f"Error reaching lab endpoint: {exc}", file=sys.stderr)
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+        print(f"Error reaching or parsing lab endpoint: {exc}", file=sys.stderr)
         return 1
     return 0
 
