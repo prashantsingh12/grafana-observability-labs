@@ -28,6 +28,13 @@ loki.process "redact_and_parse" {
 
   // Non-digit boundaries stay OUTSIDE capture group (...) so spaces/delimiters are preserved
   // and longer numeric order IDs (e.g., 999415-555-019999) are never corrupted.
+  // Run TWICE because RE2 uses non-overlapping matches: when two phone numbers share a
+  // single separator (e.g., "415-555-0101 415-555-0102"), pass 1 consumes the space.
+  stage.replace {
+    expression = `(?:^|[^0-9])((?:\+?1[-.\s])?(?:\(\d{3}\)[-.\s]?|\d{3}[-.\s])\d{3}[-.\s]\d{4})(?:$|[^0-9])`
+    replace    = "[ALLOY_REDACTED_PHONE]"
+  }
+
   stage.replace {
     expression = `(?:^|[^0-9])((?:\+?1[-.\s])?(?:\(\d{3}\)[-.\s]?|\d{3}[-.\s])\d{3}[-.\s]\d{4})(?:$|[^0-9])`
     replace    = "[ALLOY_REDACTED_PHONE]"

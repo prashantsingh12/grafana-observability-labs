@@ -53,7 +53,7 @@ Run the unit tests inside the container:
 docker compose exec app python -m unittest -v test_redaction.py
 ```
 
-*(Note: Running `python -m unittest -v test_redaction.py` on the host inside `app/` runs all 8 tests—including the 2 tests verifying `config.alloy`'s RE2 `stage.replace` capture groups directly!)*
+*(Note: Running `python -m unittest -v test_redaction.py` on the host inside `app/` runs all 8 tests—including 2 Python-based regex emulation tests that mirror `config.alloy`'s `stage.replace` capture groups; always validate RE2 against the live Alloy container too.)*
 
 ## Verify in Grafana & LogQL
 
@@ -63,7 +63,7 @@ Open **`http://127.0.0.1:3000/d/lab19-llm-logs-pii`** and confirm:
 - **App-Redacted Log Lines** (`[APP_REDACTED_*]`) counts Layer 1-masked log lines (not individual tokens inside a line).
 - **LLM Failure & Anomaly Rate (per minute)** and **LLM Errors: 429s, Truncated Replies & Guardrails** show simulated upstream `429` rate limits, `finish_reason="length"` truncated replies, and guardrail blocks (note: `/chat` itself returns HTTP `200` with a JSON summary; `http_status` in the logs represents the simulated upstream provider status).
 
-> **Safety & retention note:** The intentional `upstream_sdk_debug` line always uses a fixed, fictional canary fixture (never the caller's arbitrary prompt) and writes only to the file volume tailed by Alloy — `docker compose logs app` stays clean. Never submit real customer PII or live keys. Also note that Loki's 7-day compaction retention (`loki-data`) does **not** purge local `llm-logs` files (`app.log`, `.log.1`).
+> **Safety & retention note:** Both the Layer 1 and Layer 2 demonstrations in `pii_leak` use a fixed, fictional canary fixture (zero arbitrary caller text—even unmatched passphrases—is written to `app.log`), and logs write only to the file volume tailed by Alloy so `docker compose logs app` stays clean. Never submit real customer PII or live keys. Also note that Loki's 7-day compaction retention (`loki-data`) does **not** purge local `llm-logs` files (`app.log`, `.log.1`).
 
 ## Teardown
 

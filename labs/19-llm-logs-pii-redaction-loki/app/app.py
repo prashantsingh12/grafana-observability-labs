@@ -238,12 +238,15 @@ def handle_chat(
             "pii_redactions": total_redactions,
         }
 
-    # scenario == "pii_leak": demonstrate BOTH Layer 1 (App) and Layer 2 (Alloy) redaction.
+    # scenario == "pii_leak": demonstrate BOTH Layer 1 (App) and Layer 2 (Alloy) redaction
+    # using ONLY the fixed fictional canary — zero arbitrary caller text ever touches disk!
     latency_ms = round(random.uniform(350.0, 620.0), 1)
     upper = min(140, max_tokens)
     lower = min(70, upper)
     output_tokens = random.randint(lower, upper)
-    # Layer 1: our application logger scrubs the caller's prompt BEFORE writing the log line.
+    masked_canary, canary_counts = redact_pii(FICTIONAL_SDK_CANARY)
+    canary_redactions = sum(canary_counts.values())
+    # Layer 1: our application logger scrubs the fictional canary BEFORE writing the log line.
     _write_log(
         {
             **base,
@@ -254,9 +257,9 @@ def handle_chat(
             "error_type": "none",
             "latency_ms": latency_ms,
             "output_tokens": output_tokens,
-            "app_redacted": total_redactions > 0,
-            "pii_redactions": total_redactions,
-            "message": f"Layer 1 masked prompt preview: {masked_prompt}",
+            "app_redacted": canary_redactions > 0,
+            "pii_redactions": canary_redactions,
+            "message": f"Layer 1 masked canary preview: {masked_canary}",
         },
         target_logger,
     )
@@ -283,7 +286,7 @@ def handle_chat(
         "scenario": scenario,
         "http_status": 200,
         "finish_reason": "stop",
-        "pii_redactions": total_redactions,
+        "pii_redactions": canary_redactions,
     }
 
 

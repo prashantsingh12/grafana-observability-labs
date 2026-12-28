@@ -168,7 +168,7 @@ class TestLlmLogsAndPiiRedaction(unittest.TestCase):
 
     def test_alloy_re2_capture_groups_scrub_unredacted_line_and_keep_valid_json(self) -> None:
         stages = self._load_alloy_stages()
-        self.assertEqual(len(stages), 4)
+        self.assertEqual(len(stages), 5)
 
         gw_app.handle_chat(SYNTHETIC_PII, scenario="pii_leak", target_logger=self.logger)
         self.handler.flush()
@@ -205,6 +205,10 @@ class TestLlmLogsAndPiiRedaction(unittest.TestCase):
         self.assertEqual(scrub(benign), benign)
         self.assertEqual(scrub("Call 415-555-0199 now"), "Call [ALLOY_REDACTED_PHONE] now")
         self.assertEqual(scrub("(415)555-0199"), "[ALLOY_REDACTED_PHONE]")
+        self.assertEqual(
+            scrub("415-555-0101 415-555-0102 415-555-0103"),
+            "[ALLOY_REDACTED_PHONE] [ALLOY_REDACTED_PHONE] [ALLOY_REDACTED_PHONE]",
+        )
 
     def test_unknown_model_is_rejected(self) -> None:
         with self.assertRaises(ValueError):
@@ -215,7 +219,9 @@ class TestLlmLogsAndPiiRedaction(unittest.TestCase):
             )
 
     def test_caller_prompt_never_persists_unredacted_in_pii_leak(self) -> None:
-        caller_secret = "real.user@bank.test key sk-real-caller-secret99999"
+        caller_secret = (
+            "real.user@bank.test key sk-real-caller-secret99999 top-secret-zebra-passphrase"
+        )
         gw_app.handle_chat(
             caller_secret,
             scenario="pii_leak",
@@ -225,6 +231,7 @@ class TestLlmLogsAndPiiRedaction(unittest.TestCase):
         raw_file = Path(self.log_path).read_text(encoding="utf-8")
         self.assertNotIn("real.user@bank.test", raw_file)
         self.assertNotIn("sk-real-caller-secret99999", raw_file)
+        self.assertNotIn("top-secret-zebra-passphrase", raw_file)
         self.assertIn("Simulated unredacted SDK canary:", raw_file)
 
 

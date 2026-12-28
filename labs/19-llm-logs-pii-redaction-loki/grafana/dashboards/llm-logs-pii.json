@@ -255,7 +255,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum(count_over_time({service=\"llm-gateway\"} |= \"ALLOY_REDACTED_\" [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({service=\"llm-gateway\", event=\"upstream_sdk_debug\"} |= \"ALLOY_REDACTED_\" [$__range])) or vector(0)",
           "queryType": "instant",
           "refId": "A"
         }
