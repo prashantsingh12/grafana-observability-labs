@@ -7,7 +7,7 @@ Send **one** Grafana 13.4.1 alert simultaneously to **Email (Mailpit local SMTP 
 ## Prerequisites
 
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (with `docker compose`)
-- Python 3.10+ (for `trigger.py` and host unit tests)
+- Python 3.10+ (`trigger.py` and `channels/test_app.py` use stdlib only; host-side `app/test_app.py` requires `fastapi` and `prometheus_client`, or run inside the container below)
 - Free local ports: `3000`, `5001`, `8000`, `8025`, `9090`
 
 ## Quickstart
@@ -59,12 +59,13 @@ python trigger.py --mode recover
 python trigger.py --mode status
 ```
 
-Optional error-tooltip lab: point a test contact point at `http://channels:5001/broken` (returns HTTP `503`) and click **Test** to safely inspect Grafana's red **`Last delivery attempt failed`** tooltip!
+Optional error-tooltip lab: point a test contact point at `http://channels:5001/broken` (returns HTTP `503`). Clicking **Test** triggers an **immediate test error dialog/toast** showing the HTTP `503`. To inspect the persistent red **`Last delivery attempt failed`** tooltip on the **Contact points** page, route a firing alert policy to that contact point so a real notification delivery fails.
 
-Run unit tests inside the container:
+Run unit tests inside the containers:
 
 ```bash
 docker compose exec server-sim python -m unittest -v test_app.py
+docker compose exec channels python -m unittest -v test_app.py
 ```
 
 ## Teardown

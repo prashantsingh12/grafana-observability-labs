@@ -57,10 +57,17 @@ def main() -> int:
             mem = 84.19 if args.memory is None else args.memory
             res = _request(f"{base}/simulate", method="POST", payload={"host": args.host, "memory": mem})
             print(json.dumps(res, indent=2))
-            print(
-                f"\nLowered {args.host} simulated memory gauge to {float(res['memory_percent']):.2f}%. "
-                "Poll --mode status until Email + Discord + Slack receive RESOLVED (~50s+)."
-            )
+            actual_mem = float(res["memory_percent"])
+            if actual_mem <= 85.0:
+                print(
+                    f"\nLowered {args.host} simulated memory gauge to {actual_mem:.2f}%. "
+                    "Poll --mode status until Email + Discord + Slack receive RESOLVED (~50s+)."
+                )
+            else:
+                print(
+                    f"\nWarning: {args.host} simulated memory gauge is {actual_mem:.2f}% "
+                    "(still above the 85% alert threshold, so recovery will not occur)."
+                )
         elif args.mode == "reset":
             res = _request(f"{base}/reset", method="POST")
             print(json.dumps(res, indent=2))

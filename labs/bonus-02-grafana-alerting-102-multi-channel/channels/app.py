@@ -16,6 +16,8 @@ LOCK = threading.Lock()
 
 
 class ChannelsHandler(BaseHTTPRequestHandler):
+    timeout = 10
+
     def _send_json(self, status: int, body: dict[str, object]) -> None:
         raw = json.dumps(body, indent=2).encode("utf-8")
         self.send_response(status)

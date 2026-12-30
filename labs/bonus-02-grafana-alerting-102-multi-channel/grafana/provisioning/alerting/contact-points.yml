@@ -8,6 +8,7 @@ contactPoints:
         type: email
         disableResolveMessage: false
         settings:
+          # Replace with your real recipient address when moving off local Mailpit
           addresses: ops-team@lab.local
           singleEmail: true
           subject: '{{ template "ops.title" . }}'
@@ -24,7 +25,10 @@ contactPoints:
           httpMethod: POST
           title: '{{ template "ops.title" . }}'
           message: '{{ template "ops.message" . }}'
-  # Real Discord production configuration (uncomment & set $DISCORD_WEBHOOK_URL):
+  # Real Discord production configuration:
+  # 1) Comment out or remove the local mock Ops-Discord block above (do NOT leave both active).
+  # 2) Pass DISCORD_WEBHOOK_URL into grafana.environment in docker-compose.yml.
+  # 3) Uncomment this block:
   # - orgId: 1
   #   name: Ops-Discord
   #   receivers:
@@ -48,7 +52,10 @@ contactPoints:
           httpMethod: POST
           title: '{{ template "ops.title" . }}'
           message: '{{ template "ops.message" . }}'
-  # Real Slack Incoming Webhook configuration (uncomment & set $SLACK_WEBHOOK_URL):
+  # Real Slack Incoming Webhook configuration:
+  # 1) Comment out or remove the local mock Ops-Slack block above (do NOT leave both active).
+  # 2) Pass SLACK_WEBHOOK_URL into grafana.environment in docker-compose.yml.
+  # 3) Uncomment this block:
   # - orgId: 1
   #   name: Ops-Slack
   #   receivers:

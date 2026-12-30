@@ -18,7 +18,7 @@
       "gridPos": { "h": 4, "w": 24, "x": 0, "y": 0 },
       "options": {
         "mode": "markdown",
-        "content": "**One alert -> 3 simultaneous channels** (`Ops-Email` in Mailpit `:8025` + `Ops-Discord` & `Ops-Slack` in `:5001/events`) using **`Continue matching subsequent sibling nodes`**.\n\n**Simulate spike (`93.40%`):** `python trigger.py --mode spike`  |  **Check all 3 channels:** `python trigger.py --mode status`  |  **Recover (`84.19%`):** `python trigger.py --mode recover`"
+        "content": "**One alert -> 3 simultaneous channels** (`Ops-Email` in Mailpit `default :8025` + `Ops-Discord` & `Ops-Slack` in `default :5001/events`) using **`Continue matching subsequent sibling nodes`**.\n\n**Simulate spike (`93.40%`):** `python trigger.py --mode spike`  |  **Check all 3 channels:** `python trigger.py --mode status`  |  **Recover (`84.19%`):** `python trigger.py --mode recover`"
       }
     },
     {
@@ -67,7 +67,7 @@
       "gridPos": { "h": 10, "w": 10, "x": 14, "y": 4 },
       "options": {
         "alertInstanceLabelFilter": "",
-        "alertName": "",
+        "alertName": "HighMemoryUtilization",
         "dashboardAlerts": false,
         "groupBy": [],
         "groupMode": "default",

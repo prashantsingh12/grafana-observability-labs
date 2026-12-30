@@ -43,7 +43,14 @@ services:
       GF_SMTP_HOST: "mailpit:1025"
       GF_SMTP_FROM_ADDRESS: "grafana-alerts@lab.local"
       GF_SMTP_FROM_NAME: "Grafana Alerting Lab"
+      # Local Mailpit uses plain SMTP without TLS, so skip_verify is strictly for this sandbox.
+      # For real Gmail/production SMTP, set GF_SMTP_SKIP_VERIFY="false" and
+      # GF_SMTP_STARTTLS_POLICY="MandatoryStartTLS".
       GF_SMTP_SKIP_VERIFY: "true"
+      # Optional: uncomment when replacing the mock receivers in contact-points.yml
+      # with real Discord / Slack webhooks:
+      # DISCORD_WEBHOOK_URL: "${DISCORD_WEBHOOK_URL:-}"
+      # SLACK_WEBHOOK_URL: "${SLACK_WEBHOOK_URL:-}"
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
