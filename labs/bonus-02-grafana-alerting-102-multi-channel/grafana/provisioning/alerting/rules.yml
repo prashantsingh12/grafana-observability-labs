@@ -1,0 +1,58 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: memory-multichannel-alerts
+    folder: Observability Labs
+    interval: 10s
+    rules:
+      - uid: bonus02-high-memory
+        title: HighMemoryUtilization
+        condition: C
+        for: 30s
+        noDataState: NoData
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: 'High Memory Utilization | {{ $labels.host }} ({{ $labels.location }}) | {{ printf "%.2f" $values.A.Value }}%'
+          description: |
+            Host: {{ $labels.host }}
+            Location: {{ $labels.location }} | Team: {{ $labels.team }}
+            Memory Utilization: {{ printf "%.2f" $values.A.Value }}% (Threshold: 85%)
+            {{ if gt $values.A.Value 85.0 -}}
+            Issue: Memory utilization has exceeded the configured threshold.
+            Recommended Actions:
+            1. Inspect top memory-consuming processes.
+            2. Check available physical memory and recent deployments.
+            {{- else -}}
+            Memory utilization is back within the configured threshold.
+            No immediate action is required.
+            {{- end }}
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: 'server_memory_usage_percent'
+              instant: true
+              range: false
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    params:
+                      - 85
+                    type: gt
+                  operator:
+                    type: and

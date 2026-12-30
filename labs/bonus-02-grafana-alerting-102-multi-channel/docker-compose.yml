@@ -1,0 +1,58 @@
+services:
+  server-sim:
+    build: ./app
+    environment:
+      SIMULATE_BACKGROUND: "true"
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+
+  channels:
+    build: ./channels
+    ports:
+      - "127.0.0.1:${CHANNELS_PORT:-5001}:5001"
+
+  mailpit:
+    image: axllent/mailpit:v1.22
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    depends_on:
+      - server-sim
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    # NOTE: Anonymous Admin is strictly for local sandbox learning.
+    # Always set GF_AUTH_ANONYMOUS_ENABLED=false in production!
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: "Admin"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_USERS_DEFAULT_THEME: "dark"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: "/var/lib/grafana/dashboards/multichannel-alerting.json"
+      GF_SMTP_ENABLED: "true"
+      GF_SMTP_HOST: "mailpit:1025"
+      GF_SMTP_FROM_ADDRESS: "grafana-alerts@lab.local"
+      GF_SMTP_FROM_NAME: "Grafana Alerting Lab"
+      GF_SMTP_SKIP_VERIFY: "true"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    depends_on:
+      - prometheus
+      - channels
+      - mailpit
+
+volumes:
+  prometheus-data:

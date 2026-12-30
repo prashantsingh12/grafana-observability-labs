@@ -1,0 +1,26 @@
+apiVersion: 1
+
+policies:
+  - orgId: 1
+    receiver: Ops-Email
+    group_by: ["alertname", "severity", "host"]
+    group_wait: 10s
+    group_interval: 30s
+    repeat_interval: 2m
+    # 3 sibling routes at the EXACT SAME level!
+    # continue: true lets Grafana keep evaluating the next sibling route so all 3 channels fire.
+    routes:
+      - receiver: Ops-Email
+        object_matchers:
+          - ["severity", "=", "warning"]
+        continue: true
+
+      - receiver: Ops-Discord
+        object_matchers:
+          - ["severity", "=", "warning"]
+        continue: true
+
+      - receiver: Ops-Slack
+        object_matchers:
+          - ["severity", "=", "warning"]
+        continue: false

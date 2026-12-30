@@ -1,0 +1,61 @@
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: Ops-Email
+    receivers:
+      - uid: bonus02-cp-email
+        type: email
+        disableResolveMessage: false
+        settings:
+          addresses: ops-team@lab.local
+          singleEmail: true
+          subject: '{{ template "ops.title" . }}'
+          message: '{{ template "ops.message" . }}'
+
+  - orgId: 1
+    name: Ops-Discord
+    receivers:
+      - uid: bonus02-cp-discord
+        type: webhook
+        disableResolveMessage: false
+        settings:
+          url: http://channels:5001/discord
+          httpMethod: POST
+          title: '{{ template "ops.title" . }}'
+          message: '{{ template "ops.message" . }}'
+  # Real Discord production configuration (uncomment & set $DISCORD_WEBHOOK_URL):
+  # - orgId: 1
+  #   name: Ops-Discord
+  #   receivers:
+  #     - uid: bonus02-cp-discord-real
+  #       type: discord
+  #       disableResolveMessage: false
+  #       settings:
+  #         url: $DISCORD_WEBHOOK_URL
+  #         use_discord_username: false
+  #         title: '{{ template "ops.title" . }}'
+  #         message: '{{ template "ops.message" . }}'
+
+  - orgId: 1
+    name: Ops-Slack
+    receivers:
+      - uid: bonus02-cp-slack
+        type: webhook
+        disableResolveMessage: false
+        settings:
+          url: http://channels:5001/slack
+          httpMethod: POST
+          title: '{{ template "ops.title" . }}'
+          message: '{{ template "ops.message" . }}'
+  # Real Slack Incoming Webhook configuration (uncomment & set $SLACK_WEBHOOK_URL):
+  # - orgId: 1
+  #   name: Ops-Slack
+  #   receivers:
+  #     - uid: bonus02-cp-slack-real
+  #       type: slack
+  #       disableResolveMessage: false
+  #       settings:
+  #         url: $SLACK_WEBHOOK_URL
+  #         title: '{{ template "ops.title" . }}'
+  #         text: '{{ template "ops.message" . }}'

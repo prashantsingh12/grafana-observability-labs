@@ -1,0 +1,87 @@
+{
+  "uid": "bonus02-multichannel-alerting",
+  "title": "Bonus Lab 2: Multi-Channel Alerting (Email, Slack & Discord)",
+  "tags": ["bonus-02", "alerting", "multi-channel"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "Quick Guide: Alerting 102 (Sibling Fan-Out)",
+      "gridPos": { "h": 4, "w": 24, "x": 0, "y": 0 },
+      "options": {
+        "mode": "markdown",
+        "content": "**One alert -> 3 simultaneous channels** (`Ops-Email` in Mailpit `:8025` + `Ops-Discord` & `Ops-Slack` in `:5001/events`) using **`Continue matching subsequent sibling nodes`**.\n\n**Simulate spike (`93.40%`):** `python trigger.py --mode spike`  |  **Check all 3 channels:** `python trigger.py --mode status`  |  **Recover (`84.19%`):** `python trigger.py --mode recover`"
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Server Memory Usage (%) — Threshold: 85%",
+      "gridPos": { "h": 10, "w": 14, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "server_memory_usage_percent",
+          "legendFormat": "{{host}} [{{location}} / {{team}}]"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 12,
+            "thresholdsStyle": { "mode": "line" }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 75 },
+              { "color": "red", "value": 85 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "multi" }
+      }
+    },
+    {
+      "id": 3,
+      "type": "alertlist",
+      "title": "Live Alert Status (HighMemoryUtilization)",
+      "gridPos": { "h": 10, "w": 10, "x": 14, "y": 4 },
+      "options": {
+        "alertInstanceLabelFilter": "",
+        "alertName": "",
+        "dashboardAlerts": false,
+        "groupBy": [],
+        "groupMode": "default",
+        "maxItems": 20,
+        "sortOrder": 1,
+        "stateFilter": {
+          "error": true,
+          "firing": true,
+          "noData": true,
+          "normal": true,
+          "pending": true
+        },
+        "viewMode": "list"
+      }
+    }
+  ]
+}

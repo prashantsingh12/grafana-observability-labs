@@ -1,0 +1,27 @@
+global:
+  # Fast 10s interval for local lab feedback; use 15s-30s in production.
+  scrape_interval: 10s
+  evaluation_interval: 10s
+
+scrape_configs:
+  - job_name: server_sim
+    static_configs:
+      - targets: ["server-sim:8000"]
+    # SolarWinds Custom Properties equivalent -> attach location & team labels at scrape time!
+    metric_relabel_configs:
+      - source_labels: [host]
+        regex: web-mumbai-01
+        target_label: location
+        replacement: mumbai
+      - source_labels: [host]
+        regex: web-mumbai-01
+        target_label: team
+        replacement: ops
+      - source_labels: [host]
+        regex: db-london-01
+        target_label: location
+        replacement: london
+      - source_labels: [host]
+        regex: db-london-01
+        target_label: team
+        replacement: db

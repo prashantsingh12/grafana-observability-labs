@@ -1,0 +1,23 @@
+apiVersion: 1
+
+templates:
+  - orgId: 1
+    name: ops-alert-templates
+    template: |
+      {{ define "ops.title" -}}
+      [{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ .CommonLabels.alertname }} ({{ .CommonLabels.severity }})
+      {{- end }}
+
+      {{ define "ops.message" -}}
+      {{ range .Alerts -}}
+      Status: {{ .Status | toUpper }}
+      Alert: {{ .Labels.alertname }}
+      Target: {{ or .Labels.host .Labels.instance .Labels.job "Unknown" }}
+      Location / Team: {{ or .Labels.location "n/a" }} / {{ or .Labels.team "n/a" }}
+      Severity: {{ .Labels.severity }}
+      Summary: {{ .Annotations.summary }}
+      {{ if .Annotations.description }}
+      {{ .Annotations.description }}
+      {{ end }}---
+      {{ end -}}
+      {{- end }}
