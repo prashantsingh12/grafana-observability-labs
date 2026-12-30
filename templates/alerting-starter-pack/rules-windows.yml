@@ -149,8 +149,8 @@ groups:
           team: ops
           category: availability
         annotations:
-          summary: 'Windows host unreachable: {{ $labels.instance }}'
-          description: "Prometheus failed to scrape windows_exporter (up < 1) for 2 minutes. Check host power, network, and exporter service."
+          summary: 'Windows exporter scrape failed on {{ $labels.instance }}'
+          description: "Prometheus failed to scrape windows_exporter (up < 1) for 2 minutes. Check host power, network, firewall, and exporter service. Note: targets removed from service discovery disappear instead of reporting up = 0."
         data:
           - refId: A
             relativeTimeRange:

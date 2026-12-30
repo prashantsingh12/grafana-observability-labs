@@ -17,7 +17,7 @@ templates:
       Status: {{ .Status | toUpper }}
       Alert: {{ .Labels.alertname }}
       Severity: {{ .Labels.severity }}
-      Target: {{ if .Labels.instance }}{{ .Labels.instance }}{{ else }}{{ .Labels.job }}{{ end }}
+      Target: {{ or .Labels.host .Labels.instance .Labels.job "Unknown" }}
       Summary: {{ .Annotations.summary }}
       Details: {{ .Annotations.description }}
       ---

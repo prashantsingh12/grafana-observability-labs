@@ -148,8 +148,8 @@ groups:
           team: ops
           category: availability
         annotations:
-          summary: 'Linux host unreachable: {{ $labels.instance }}'
-          description: "Prometheus failed to scrape node_exporter (up < 1) for 2 minutes. Check host reachability and service status."
+          summary: 'Node exporter scrape failed on {{ $labels.instance }}'
+          description: "Prometheus failed to scrape node_exporter (up < 1) for 2 minutes. Check host reachability, firewall, and exporter service. Note: targets removed from service discovery disappear instead of reporting up = 0."
         data:
           - refId: A
             relativeTimeRange:

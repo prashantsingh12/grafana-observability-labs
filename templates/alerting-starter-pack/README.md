@@ -1,6 +1,8 @@
 # Grafana 13.4 Starter Alerting Template Pack
 
-Reusable, copy-paste **Grafana Unified Alerting** provisioning files covering **CPU, Memory, Disk, Response Time (p95), HTTP 5xx Errors, and Host Down**—so you define rules **once** and monitor 10 or 1,000 hosts automatically.
+Reusable **Grafana Unified Alerting** provisioning templates covering **CPU, Memory, Disk, Response Time (p95), HTTP 5xx Errors, and Exporter Scrape Failures**—so you can apply the same rule across multiple monitored hosts.
+
+> **Important:** This starter template pack is intended for your **own monitoring environment** (`windows_exporter`, `node_exporter`, or instrumented APIs)—**not** Bonus Lab 1's simulated `server_sim` sandbox. Connect Prometheus to the matching exporters first; otherwise Grafana will report `No Data`.
 
 > **No hardcoded secrets:** `contact-points.yml` reads `$ALERT_EMAIL` (and optional `$SLACK_WEBHOOK_URL` / `$TEAMS_WEBHOOK_URL` / `$ALERT_WEBHOOK_URL`) from environment variables.
 
@@ -40,7 +42,9 @@ Companion files:
 ## How to Install (Copy Only the Files You Need)
 
 ### Option A — Docker Compose Grafana
-Create a local `./alerting/` folder, copy only the YAML files you want into it, export `GMAIL_APP_PASSWORD` (or place it in a `.gitignore`d `.env` file), and start Grafana with `docker compose up -d`:
+The following configuration is a **snippet to merge into your existing Grafana Docker Compose service**. It assumes Grafana is already connected to a working Prometheus datasource and that Prometheus is scraping the required exporters.
+
+Create a local `./alerting/` folder, copy only the YAML files you want into it, and export `GMAIL_APP_PASSWORD` (or place it in a `.gitignore`d `.env` file). Note that Gmail App Passwords require **Google 2-Step Verification**. If you enable optional Slack, Teams, or Webhook blocks in `contact-points.yml`, add `SLACK_WEBHOOK_URL`, `TEAMS_WEBHOOK_URL`, or `ALERT_WEBHOOK_URL` under `environment:` too:
 
 ```yaml
 services:
@@ -51,18 +55,15 @@ services:
       GF_SMTP_ENABLED: "true"
       GF_SMTP_HOST: smtp.gmail.com:587
       GF_SMTP_USER: your-sender@gmail.com
-      GF_SMTP_PASSWORD: ${GMAIL_APP_PASSWORD}
+      GF_SMTP_PASSWORD: ${GMAIL_APP_PASSWORD:?Set GMAIL_APP_PASSWORD first}
       GF_SMTP_FROM_ADDRESS: your-sender@gmail.com
     volumes:
-      - ./alerting/rules-windows.yml:/etc/grafana/provisioning/alerting/rules-windows.yml:ro
-      - ./alerting/contact-points.yml:/etc/grafana/provisioning/alerting/contact-points.yml:ro
-      - ./alerting/policies.yml:/etc/grafana/provisioning/alerting/policies.yml:ro
-      - ./alerting/templates.yml:/etc/grafana/provisioning/alerting/templates.yml:ro
+      - ./alerting:/etc/grafana/provisioning/alerting:ro
 ```
 
 ### Option B — Native Windows / Linux Grafana Install
 1. Copy your chosen YAML files into Grafana's `conf/provisioning/alerting/` folder (e.g., `C:\Program Files\GrafanaLabs\grafana\conf\provisioning\alerting\` on Windows or `/etc/grafana/provisioning/alerting/` on Linux).
-2. Set `ALERT_EMAIL` (and `[smtp]` in `custom.ini` if sending email).
+2. Set `ALERT_EMAIL` (and `[smtp]` in `custom.ini` if sending email). *(Note on Windows: setting `$env:ALERT_EMAIL` in an interactive PowerShell window does not pass to an independently running Windows Service—set it at the system/service environment level or in Grafana's config.)*
 3. Restart Grafana.
 
 > **Good to know:** Provisioned rules appear **read-only (locked)** inside the Grafana UI so no one accidentally overrides Git. To change a threshold, edit the YAML file and restart Grafana (or re-deploy). If you prefer editing in the UI instead, keep only `templates.yml` / `contact-points.yml` provisioned—or use `More → Export` in the UI to build your YAML!
@@ -71,4 +72,4 @@ services:
 
 - **Always use `noDataState: NoData`** (never `OK`) so missing telemetry stays visible.
 - **Interval multiples:** Under Grafana's default `min_interval = 10s`, keep group `interval:` values as multiples of `10s` (`1m` is safe everywhere).
-- **`windows_exporter` version note:** `rules-windows.yml` uses the current `windows_memory_physical_*` metric names (`v0.31+`). If you run an older exporter (`<= v0.30`), swap in `windows_os_physical_memory_free_bytes` and `windows_cs_physical_memory_bytes`.
+- **`windows_exporter` compatibility note:** These rules use `windows_memory_physical_*` metrics (available in `windows_exporter` v0.31 and some earlier releases such as v0.30). If queries return `No Data`, inspect your exporter's `/metrics` endpoint before changing metric names or enabling legacy collectors.

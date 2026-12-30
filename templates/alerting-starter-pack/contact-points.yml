@@ -31,7 +31,7 @@ contactPoints:
   #         title: '{{ template "ops.title" . }}'
   #         text: '{{ template "ops.message" . }}'
 
-  # Optional: Uncomment to add Microsoft Teams (set $TEAMS_WEBHOOK_URL in env)
+  # Optional: Uncomment to add Microsoft Teams (requires a Teams Workflows webhook URL in $TEAMS_WEBHOOK_URL)
   # - orgId: 1
   #   name: ops-teams
   #   receivers:
