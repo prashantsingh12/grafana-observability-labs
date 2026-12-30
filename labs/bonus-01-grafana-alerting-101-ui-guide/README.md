@@ -35,7 +35,7 @@ docker compose up --build
 > - **Windows PowerShell:**
 >   `$env:GRAFANA_PORT=13000; $env:APP_PORT=18000; $env:PROMETHEUS_PORT=19090; $env:WEBHOOK_PORT=15001; docker compose up --build`
 > - **Windows Command Prompt (`cmd.exe`):**
->   `set GRAFANA_PORT=13000 && set APP_PORT=18000 && set PROMETHEUS_PORT=19090 && set WEBHOOK_PORT=15001 && docker compose up --build`
+>   `set "GRAFANA_PORT=13000" && set "APP_PORT=18000" && set "PROMETHEUS_PORT=19090" && set "WEBHOOK_PORT=15001" && docker compose up --build`
 >
 > When overriding ports, use those overridden host ports in **all** browser and readiness URLs below, and pass `--base-url http://127.0.0.1:18000 --webhook-url http://127.0.0.1:15001` to `trigger.py`. *(The internal Docker webhook URL inside Grafana stays `http://webhook:5001/alerts`.)*
 
@@ -83,8 +83,8 @@ Open **`http://127.0.0.1:3000`** to view the starter **Server Health Sandbox** d
    - **One-time Silence:** `Alerting → Silences` → **`Create silence`** → **`Matching labels *`** (e.g., `host = web-01`), **Duration**, **Comment \***, **Created By \*** → check **`Affected alert instances`** → **`Save silence`**. *Note:* Evaluation keeps running while notifications are muted. **Expire** the silence on `/alerting/silences` before re-testing `FIRING` webhooks!
    - **Recurring maintenance (Time intervals):** Open `Notification configuration → Time intervals`, create an interval (e.g., Sunday `02:00–04:00`) with the intended **timezone**, edit the `team = ops` route, attach it under **Mute timings** *(not Active timings, which does the opposite!)*, and save.
 6. **Export YAML before teardown:** On `HighServerCPU`, click **`More` → `Export` → `With modifications` → `Export` → `YAML`** *(official docs also call this `Modify Export`)*. Note that exporting a rule group does **not** automatically export Contact points (`Export all` separately) or Notification policies—export your work before `docker compose down`, because this sandbox does not mount a persistent Grafana volume.
-   - **Reusable Starter Alerting Template Pack:** Skip writing YAML from scratch with our drop-in **[templates/alerting-starter-pack](../../templates/alerting-starter-pack)** covering **CPU, Memory, Disk, Response Time (p95), HTTP 5xx, and Host Down** across Windows (`windows_exporter` v0.31+), Linux (`node_exporter`), and APIs—plus reusable contact points, policies, and message templates.
-   - **Sending real emails (Gmail / SMTP):** Configure `GF_SMTP_ENABLED=true`, `GF_SMTP_HOST=smtp.gmail.com:587`, `GF_SMTP_USER`, `GF_SMTP_FROM_ADDRESS`, and a **Gmail App Password** in `GF_SMTP_PASSWORD` (never your main password or committed in Git), restart Grafana, then click **`Test`** on your Email Contact point.
+   - **Reusable Starter Alerting Template Pack:** Skip writing YAML from scratch with our drop-in **[templates/alerting-starter-pack](../../templates/alerting-starter-pack)** covering **CPU, Memory, Disk, Response Time (p95), HTTP 5xx, and Host Down** across Windows (`windows_exporter` v0.31+), Linux (`node_exporter`), and APIs—plus reusable contact points, policies, and message templates. *(Warning: `policies.yml` replaces Grafana's entire notification policy tree—use it directly only on a fresh Grafana, or export and merge on existing installs.)*
+   - **Sending real emails (Gmail / SMTP):** Configure `GF_SMTP_ENABLED=true`, `GF_SMTP_HOST=smtp.gmail.com:587`, `GF_SMTP_USER`, `GF_SMTP_FROM_ADDRESS`, and a **Gmail App Password** in `GF_SMTP_PASSWORD` (never your main password or committed in Git). In Docker Compose, changed env vars require recreating the container (`docker compose up -d`, not just `docker compose restart`—export UI work first since Grafana storage is ephemeral here), then click **`Test`** on your Email Contact point.
 
 Run unit tests inside the container:
 

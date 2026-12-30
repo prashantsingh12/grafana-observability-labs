@@ -41,7 +41,7 @@ contactPoints:
   #       settings:
   #         url: $TEAMS_WEBHOOK_URL
   #         title: '{{ template "ops.title" . }}'
-  #         sectiontitle: '{{ template "ops.message" . }}'
+  #         message: '{{ template "ops.message" . }}'
 
   # Optional: Uncomment to add a generic JSON webhook (set $ALERT_WEBHOOK_URL in env)
   # - orgId: 1

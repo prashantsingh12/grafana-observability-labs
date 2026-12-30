@@ -1,5 +1,10 @@
 # Grafana 13.4 Starter Notification Policies Template
 # Routes alerts by severity label to consistent contact points & timings.
+#
+# WARNING: Grafana provisions the ENTIRE notification policy tree as one resource.
+# Dropping policies.yml into an existing Grafana replaces existing routing!
+# Use directly on fresh installs, or export & merge your current policies first.
+# Requires contact-points.yml (ops-email).
 
 apiVersion: 1
 

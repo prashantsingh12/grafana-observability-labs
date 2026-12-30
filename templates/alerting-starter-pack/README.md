@@ -24,16 +24,23 @@ Companion files:
 - **`policies.yml`** — Routes `critical` alerts faster (`15s` wait, `1h` repeat) and `warning` alerts calmly (`1m` wait, `4h` repeat).
 - **`templates.yml`** — Shared `ops.title` and `ops.message` Go notification format reused by all alerts.
 
-## Only 3 Things to Customize
+> **⚠️ Important before installing `policies.yml`:** Grafana provisions the **entire notification policy tree** as one resource. Dropping `policies.yml` into an **existing** Grafana instance replaces your current routing (and sends unmatched alerts to `ops-email`). Use it directly only on a **fresh** Grafana—on existing installs, export your current policies and merge the example routes first!
+>
+> **File dependencies:**
+> - `policies.yml` requires `ops-email` from `contact-points.yml`.
+> - `contact-points.yml` references `ops.title` and `ops.message` from `templates.yml`.
+> - Email delivery requires `ALERT_EMAIL` and working SMTP settings (`GF_SMTP_*`).
+
+## Key Starting Points to Customize
 
 1. **Prometheus `datasourceUid`:** In Grafana 13.4, open **Connections → Data sources → Prometheus**. Look at the browser URL (`/connections/datasources/edit/<UID>`). If `<UID>` is not `prometheus`, replace `datasourceUid: prometheus` in your chosen `rules-*.yml` file(s).
-2. **Scrape `job="..."` name:** Match the `job_name` in your `prometheus.yml` (defaults: `windows_host` and `node_exporter`).
-3. **Thresholds & pending windows:** Adjust `params` (e.g., `85` → `90`) and `for:` durations (e.g., `5m` → `10m`) for your environment.
+2. **Scrape `job="..."` & API status labels:** Match the `job_name` in your `prometheus.yml` (defaults: `windows_host` and `node_exporter`). For `rules-api-latency-errors.yml`, verify whether your app labels HTTP codes as `status`, `code`, or `status_code`!
+3. **Thresholds, pending windows & routing:** Adjust `params` (e.g., `85` → `90`), `for:` durations (e.g., `5m` → `10m`), SMTP/recipient settings, and routing policies for your environment.
 
 ## How to Install (Copy Only the Files You Need)
 
 ### Option A — Docker Compose Grafana
-Mount your chosen files into `/etc/grafana/provisioning/alerting/` and pass env vars:
+Create a local `./alerting/` folder, copy only the YAML files you want into it, export `GMAIL_APP_PASSWORD` (or place it in a `.gitignore`d `.env` file), and start Grafana with `docker compose up -d`:
 
 ```yaml
 services:

@@ -39,14 +39,15 @@ def main() -> int:
         if args.mode == "spike":
             res = _request(f"{base}/simulate", method="POST", payload={"host": args.host, "cpu": args.cpu})
             print(json.dumps(res, indent=2))
-            if args.cpu > 80.0:
+            actual_cpu = float(res["cpu_percent"])
+            if actual_cpu > 80.0:
                 print(
-                    f"\nPinned {args.host} simulated CPU gauge to {args.cpu:.1f}%. "
+                    f"\nPinned {args.host} simulated CPU gauge to {actual_cpu:.1f}%. "
                     "Wait ~40-60s and confirm FIRING via --mode status before recovering."
                 )
             else:
                 print(
-                    f"\nPinned {args.host} simulated CPU gauge to {args.cpu:.1f}% "
+                    f"\nPinned {args.host} simulated CPU gauge to {actual_cpu:.1f}% "
                     "(at or below the 80% alert threshold)."
                 )
         elif args.mode == "recover":

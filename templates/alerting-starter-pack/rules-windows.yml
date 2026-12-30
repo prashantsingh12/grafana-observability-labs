@@ -37,6 +37,7 @@ groups:
               refId: A
               expr: '100 - (avg by (instance) (rate(windows_cpu_time_total{job="windows_host", mode="idle"}[5m])) * 100)'
               instant: true
+              range: false
           - refId: C
             relativeTimeRange:
               from: 300
@@ -77,6 +78,7 @@ groups:
               refId: A
               expr: '100 - (100 * windows_memory_physical_free_bytes{job="windows_host"} / clamp_min(windows_memory_physical_total_bytes{job="windows_host"}, 1))'
               instant: true
+              range: false
           - refId: C
             relativeTimeRange:
               from: 300
@@ -115,8 +117,10 @@ groups:
             datasourceUid: prometheus # Replace with your Prometheus datasource UID if different
             model:
               refId: A
-              expr: '100 - (100 * windows_logical_disk_free_bytes{job="windows_host", volume!~"HarddiskVolume.*"} / clamp_min(windows_logical_disk_size_bytes{job="windows_host", volume!~"HarddiskVolume.*"}, 1))'
+              # Exclude zero-capacity volumes (> 0) so empty/virtual drives never produce artificial 100%.
+              expr: '100 - (100 * windows_logical_disk_free_bytes{job="windows_host", volume!~"HarddiskVolume.*"} / (windows_logical_disk_size_bytes{job="windows_host", volume!~"HarddiskVolume.*"} > 0))'
               instant: true
+              range: false
           - refId: C
             relativeTimeRange:
               from: 300
@@ -157,6 +161,7 @@ groups:
               refId: A
               expr: 'up{job="windows_host"}'
               instant: true
+              range: false
           - refId: C
             relativeTimeRange:
               from: 300

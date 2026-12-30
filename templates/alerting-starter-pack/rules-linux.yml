@@ -36,6 +36,7 @@ groups:
               refId: A
               expr: '100 - (avg by (instance) (rate(node_cpu_seconds_total{job="node_exporter", mode="idle"}[5m])) * 100)'
               instant: true
+              range: false
           - refId: C
             relativeTimeRange:
               from: 300
@@ -76,6 +77,7 @@ groups:
               refId: A
               expr: '100 * (1 - (node_memory_MemAvailable_bytes{job="node_exporter"} / clamp_min(node_memory_MemTotal_bytes{job="node_exporter"}, 1)))'
               instant: true
+              range: false
           - refId: C
             relativeTimeRange:
               from: 300
@@ -114,8 +116,10 @@ groups:
             datasourceUid: prometheus # Replace with your Prometheus datasource UID if different
             model:
               refId: A
-              expr: '100 * (1 - (node_filesystem_avail_bytes{job="node_exporter", fstype!~"tmpfs|overlay|squashfs|nsfs"} / clamp_min(node_filesystem_size_bytes{job="node_exporter", fstype!~"tmpfs|overlay|squashfs|nsfs"}, 1)))'
+              # Exclude iso9660 and zero-capacity filesystems (> 0) to avoid false 100% alerts.
+              expr: '100 * (1 - (node_filesystem_avail_bytes{job="node_exporter", fstype!~"tmpfs|overlay|squashfs|nsfs|iso9660"} / (node_filesystem_size_bytes{job="node_exporter", fstype!~"tmpfs|overlay|squashfs|nsfs|iso9660"} > 0)))'
               instant: true
+              range: false
           - refId: C
             relativeTimeRange:
               from: 300
@@ -156,6 +160,7 @@ groups:
               refId: A
               expr: 'up{job="node_exporter"}'
               instant: true
+              range: false
           - refId: C
             relativeTimeRange:
               from: 300
