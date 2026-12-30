@@ -47,7 +47,7 @@ def main() -> int:
             else:
                 print(
                     f"\nPinned {args.host} simulated CPU gauge to {args.cpu:.1f}% "
-                    "(below the 80% alert threshold)."
+                    "(at or below the 80% alert threshold)."
                 )
         elif args.mode == "recover":
             res = _request(f"{base}/reset", method="POST")
