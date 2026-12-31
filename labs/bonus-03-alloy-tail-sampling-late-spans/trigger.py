@@ -251,16 +251,16 @@ class LabClient:
         min_delta: float = 1.0,
         timeout: float = 15.0,
         extra_labels: dict[str, str] | None = None,
-    ) -> float:
+    ) -> tuple[float, bool]:
         deadline = time.monotonic() + timeout
         last = baseline
         while time.monotonic() < deadline:
             samples = self.scrape_alloy_metrics()
             last = metric_sum(samples, metric_name, component=component, extra_labels=extra_labels)
             if last - baseline >= min_delta:
-                return last
+                return last, True
             time.sleep(0.25)
-        return last
+        return last, False
 
     def wait_for_tempo_spans(
         self,
@@ -407,19 +407,30 @@ def run_late_resident(client: LabClient, port: int, run_id: str) -> ScenarioResu
     print(f"\n[{scenario}] Sending target root OK to {pipeline} (:{port}, num_traces=50000, no cache)...")
     t0 = time.monotonic()
     client.send_spans(port, "orders-api", [root])
-    unsampled_after = client.wait_for_metric_delta(
+    unsampled_after, unsampled_ok = client.wait_for_metric_delta(
         "otelcol_processor_tail_sampling_global_count_traces_sampled_total",
         component=pipeline,
         baseline=base_unsampled,
         extra_labels={"sampled": "false"},
         timeout=12.0,
     )
+    if not unsampled_ok:
+        return ScenarioResult(
+            scenario=scenario,
+            pipeline=pipeline,
+            trace_id=tid,
+            expected_spans=0,
+            actual_spans=0,
+            orphan=False,
+            metric_proof="timeout waiting for initial NotSampled decision",
+            status="FAIL",
+        )
     client.send_healthy_batch(port, scenario, run_id, 29, start_req_num=2)
     _sleep_until(t0 + 8.5)
     print(f"[{scenario}] Sending delayed ERROR child at t=+{time.monotonic() - t0:.1f}s (decision still resident in idToTrace)...")
     client.send_spans(port, "payment-worker", [child])
 
-    late_after = client.wait_for_metric_delta(
+    late_after, late_ok = client.wait_for_metric_delta(
         "otelcol_processor_tail_sampling_sampling_late_span_age_seconds_count",
         component=pipeline,
         baseline=base_late,
@@ -428,8 +439,7 @@ def run_late_resident(client: LabClient, port: int, run_id: str) -> ScenarioResu
     time.sleep(2.5)
     spans = client.get_tempo_trace(tid) or []
     late_delta = int(late_after - base_late)
-    unsampled_delta = int(unsampled_after - base_unsampled)
-    ok = len(spans) == 0 and unsampled_delta >= 1
+    ok = len(spans) == 0 and unsampled_ok and late_ok and late_delta >= 1
     return ScenarioResult(
         scenario=scenario,
         pipeline=pipeline,
@@ -456,13 +466,24 @@ def run_late_displaced(client: LabClient, port: int, run_id: str) -> ScenarioRes
     print(f"\n[{scenario}] Sending target root OK to {pipeline} (:{port}, num_traces=10, no cache)...")
     t0 = time.monotonic()
     client.send_spans(port, "orders-api", [root])
-    client.wait_for_metric_delta(
+    _, unsampled_ok = client.wait_for_metric_delta(
         "otelcol_processor_tail_sampling_global_count_traces_sampled_total",
         component=pipeline,
         baseline=base_unsampled,
         extra_labels={"sampled": "false"},
         timeout=12.0,
     )
+    if not unsampled_ok:
+        return ScenarioResult(
+            scenario=scenario,
+            pipeline=pipeline,
+            trace_id=tid,
+            expected_spans=1,
+            actual_spans=0,
+            orphan=False,
+            metric_proof="timeout waiting for initial NotSampled decision",
+            status="FAIL",
+        )
     # Roll over num_traces=10 with 12 distinct healthy traces to displace the NotSampled stub.
     client.send_healthy_batch(port, scenario, run_id, 12, start_req_num=2)
     _sleep_until(t0 + 8.5)
@@ -475,7 +496,7 @@ def run_late_displaced(client: LabClient, port: int, run_id: str) -> ScenarioRes
     print(f"[{scenario}] Sending delayed ERROR child at t=+{time.monotonic() - t0:.1f}s (after stub displacement)...")
     client.send_spans(port, "payment-worker", [child])
 
-    after_child_new = client.wait_for_metric_delta(
+    after_child_new, new_ok = client.wait_for_metric_delta(
         "otelcol_processor_tail_sampling_new_trace_id_received_total",
         component=pipeline,
         baseline=mid_new,
@@ -486,7 +507,7 @@ def run_late_displaced(client: LabClient, port: int, run_id: str) -> ScenarioRes
     client.send_healthy_batch(port, scenario, run_id, 17, start_req_num=14)
     new_delta = int(after_child_new - mid_new)
     is_orphan = len(spans) == 1 and spans[0]["is_error"] and spans[0]["parent_span_id"] == root_sid
-    ok = is_orphan and new_delta >= 1
+    ok = is_orphan and new_ok and new_delta >= 1
     return ScenarioResult(
         scenario=scenario,
         pipeline=pipeline,
@@ -519,20 +540,31 @@ def run_late_cached(client: LabClient, port: int, run_id: str) -> ScenarioResult
     print(f"\n[{scenario}] Sending target root OK to {pipeline} (:{port}, num_traces=10, non_sampled_cache=1000)...")
     t0 = time.monotonic()
     client.send_spans(port, "orders-api", [root])
-    client.wait_for_metric_delta(
+    _, unsampled_ok = client.wait_for_metric_delta(
         "otelcol_processor_tail_sampling_global_count_traces_sampled_total",
         component=pipeline,
         baseline=base_unsampled,
         extra_labels={"sampled": "false"},
         timeout=12.0,
     )
+    if not unsampled_ok:
+        return ScenarioResult(
+            scenario=scenario,
+            pipeline=pipeline,
+            trace_id=tid,
+            expected_spans=0,
+            actual_spans=0,
+            orphan=False,
+            metric_proof="timeout waiting for initial NotSampled decision",
+            status="FAIL",
+        )
     # Same rollover pressure (12 traces > num_traces=10) as late-displaced.
     client.send_healthy_batch(port, scenario, run_id, 12, start_req_num=2)
     _sleep_until(t0 + 8.5)
     print(f"[{scenario}] Sending delayed ERROR child at t=+{time.monotonic() - t0:.1f}s (expect non_sampled_cache hit)...")
     client.send_spans(port, "payment-worker", [child])
 
-    cache_after = client.wait_for_metric_delta(
+    cache_after, cache_ok = client.wait_for_metric_delta(
         "otelcol_processor_tail_sampling_early_releases_from_cache_decision_total",
         component=pipeline,
         baseline=base_cache_drop,
@@ -543,7 +575,7 @@ def run_late_cached(client: LabClient, port: int, run_id: str) -> ScenarioResult
     client.send_healthy_batch(port, scenario, run_id, 17, start_req_num=14)
     spans = client.get_tempo_trace(tid) or []
     cache_delta = int(cache_after - base_cache_drop)
-    ok = len(spans) == 0 and cache_delta >= 1
+    ok = len(spans) == 0 and cache_ok and cache_delta >= 1
     return ScenarioResult(
         scenario=scenario,
         pipeline=pipeline,
@@ -594,23 +626,40 @@ def run_early_eviction(client: LabClient, port: int, run_id: str) -> ScenarioRes
         "otelcol_processor_tail_sampling_sampling_trace_dropped_too_early_total",
         component=pipeline,
     )
+    base_sampled_true = metric_sum(
+        before,
+        "otelcol_processor_tail_sampling_global_count_traces_sampled_total",
+        component=pipeline,
+        extra_labels={"sampled": "true"},
+    )
     print(f"\n[{scenario}] Sending target root OK + ON-TIME ERROR child + 29 healthy burst to {pipeline} (:{port}, num_traces=2, wait=12s)...")
+    t0 = time.monotonic()
     client.send_spans(port, "orders-api", [root])
     time.sleep(0.5)
     client.send_spans(port, "payment-worker", [child])
-    # Flood 29 distinct healthy traces while wait=12s holds only 2 slots.
+    # Flood 29 distinct healthy traces while wait=12s holds only 2 slots (30 - 2 = 28 evictions expected).
     client.send_healthy_batch(port, scenario, run_id, 29, start_req_num=2)
 
-    evicted_after = client.wait_for_metric_delta(
+    evicted_after, evicted_ok = client.wait_for_metric_delta(
         "otelcol_processor_tail_sampling_sampling_trace_dropped_too_early_total",
         component=pipeline,
         baseline=base_evicted,
-        timeout=18.0,
+        min_delta=28.0,
+        timeout=20.0,
     )
-    time.sleep(1.5)
+    # Wait past the full 12s decision window (+ ticker margin) before asserting 0 kept traces.
+    _sleep_until(t0 + 13.5)
+    after = client.scrape_alloy_metrics()
+    sampled_true_after = metric_sum(
+        after,
+        "otelcol_processor_tail_sampling_global_count_traces_sampled_total",
+        component=pipeline,
+        extra_labels={"sampled": "true"},
+    )
     spans = client.get_tempo_trace(tid) or []
     evicted_delta = int(evicted_after - base_evicted)
-    ok = len(spans) == 0 and evicted_delta >= 1
+    sampled_true_delta = int(sampled_true_after - base_sampled_true)
+    ok = evicted_ok and evicted_delta >= 28 and sampled_true_delta == 0 and len(spans) == 0
     return ScenarioResult(
         scenario=scenario,
         pipeline=pipeline,
@@ -618,7 +667,7 @@ def run_early_eviction(client: LabClient, port: int, run_id: str) -> ScenarioRes
         expected_spans=0,
         actual_spans=len(spans),
         orphan=False,
-        metric_proof=f"dropped_too_early +{evicted_delta}",
+        metric_proof=f"dropped_too_early +{evicted_delta}; sampled_true +{sampled_true_delta}",
         status="PASS" if ok else "FAIL",
     )
 
@@ -633,7 +682,7 @@ def print_summary(results: list[ScenarioResult]) -> None:
             span_col += "*"
         print(f"{r.scenario:<16} {r.pipeline:<15} {r.trace_id:<34} {span_col:<9} {r.status:<7} {r.metric_proof}")
     print("=" * 112)
-    print("* = orphan ERROR span (parent_span_id missing from Tempo)")
+    print("* = orphan ERROR span (retains parent_span_id, but the referenced parent span is missing from Tempo)")
 
 
 def main() -> int:

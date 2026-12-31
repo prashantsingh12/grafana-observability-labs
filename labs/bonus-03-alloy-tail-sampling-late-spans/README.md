@@ -20,13 +20,16 @@ docker compose up -d
 
 > **Port already in use?** Override host ports without editing `docker-compose.yml`:
 > - **Bash / macOS / Linux:**
->   `GRAFANA_PORT=13000 TEMPO_PORT=13200 PROMETHEUS_PORT=19090 ALLOY_PORT=12345 OTLP_BASELINE_PORT=14318 OTLP_NO_CACHE_PORT=14319 OTLP_WITH_CACHE_PORT=14320 OTLP_TUNED_PORT=14321 OTLP_EVICT_PORT=14322 docker compose up -d`
+>   `GRAFANA_PORT=13000 TEMPO_PORT=13200 PROMETHEUS_PORT=19090 ALLOY_PORT=22345 OTLP_BASELINE_PORT=14318 OTLP_NO_CACHE_PORT=14319 OTLP_WITH_CACHE_PORT=14320 OTLP_TUNED_PORT=14321 OTLP_EVICT_PORT=14322 docker compose up -d`
 > - **Windows PowerShell:**
->   `$env:GRAFANA_PORT=13000; $env:TEMPO_PORT=13200; $env:PROMETHEUS_PORT=19090; $env:ALLOY_PORT=12345; $env:OTLP_BASELINE_PORT=14318; $env:OTLP_NO_CACHE_PORT=14319; $env:OTLP_WITH_CACHE_PORT=14320; $env:OTLP_TUNED_PORT=14321; $env:OTLP_EVICT_PORT=14322; docker compose up -d`
+>   `$env:GRAFANA_PORT=13000; $env:TEMPO_PORT=13200; $env:PROMETHEUS_PORT=19090; $env:ALLOY_PORT=22345; $env:OTLP_BASELINE_PORT=14318; $env:OTLP_NO_CACHE_PORT=14319; $env:OTLP_WITH_CACHE_PORT=14320; $env:OTLP_TUNED_PORT=14321; $env:OTLP_EVICT_PORT=14322; docker compose up -d`
 > - **Windows Command Prompt (`cmd.exe`):**
->   `set "GRAFANA_PORT=13000" && set "TEMPO_PORT=13200" && set "PROMETHEUS_PORT=19090" && set "ALLOY_PORT=12345" && set "OTLP_BASELINE_PORT=14318" && set "OTLP_NO_CACHE_PORT=14319" && set "OTLP_WITH_CACHE_PORT=14320" && set "OTLP_TUNED_PORT=14321" && set "OTLP_EVICT_PORT=14322" && docker compose up -d`
+>   `set "GRAFANA_PORT=13000" && set "TEMPO_PORT=13200" && set "PROMETHEUS_PORT=19090" && set "ALLOY_PORT=22345" && set "OTLP_BASELINE_PORT=14318" && set "OTLP_NO_CACHE_PORT=14319" && set "OTLP_WITH_CACHE_PORT=14320" && set "OTLP_TUNED_PORT=14321" && set "OTLP_EVICT_PORT=14322" && docker compose up -d`
 >
-> When overriding ports, pass matching `--alloy-url`, `--tempo-url`, and `--*-port` flags to `trigger.py`.
+> Run `trigger.py` with the matching override flags:
+> ```bash
+> python trigger.py --scenario all --alloy-url http://127.0.0.1:22345 --tempo-url http://127.0.0.1:13200 --baseline-port 14318 --no-cache-port 14319 --with-cache-port 14320 --tuned-port 14321 --evict-port 14322
+> ```
 
 Verify all 4 services are ready *(use `curl.exe` on Windows PowerShell 5.1)*:
 

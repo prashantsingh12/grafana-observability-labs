@@ -4,8 +4,56 @@ from __future__ import annotations
 
 import base64
 import unittest
+from unittest import mock
 
 import trigger
+
+
+class FakeLabClient:
+    """In-memory stand-in for LabClient to verify failure paths without network calls."""
+
+    def __init__(
+        self,
+        *,
+        delta_results: dict[str, tuple[float, bool]] | None = None,
+        tempo_spans: list[dict[str, object]] | None = None,
+    ) -> None:
+        self.delta_results = delta_results or {}
+        self.tempo_spans = tempo_spans
+        self.sent_services: list[str] = []
+
+    def send_spans(self, port: int, service_name: str, spans: list[dict[str, object]]) -> None:
+        self.sent_services.append(service_name)
+
+    def send_healthy_batch(
+        self, port: int, scenario: str, run_id: str, count: int, start_req_num: int
+    ) -> None:
+        self.sent_services.append(f"healthy:{count}")
+
+    def scrape_alloy_metrics(self) -> list[tuple[str, dict[str, str], float]]:
+        return []
+
+    def get_tempo_trace(self, trace_id: str) -> list[dict[str, object]] | None:
+        return self.tempo_spans
+
+    def wait_for_tempo_spans(
+        self, trace_id: str, *, expected_min: int = 1, timeout: float = 12.0
+    ) -> list[dict[str, object]]:
+        return self.tempo_spans or []
+
+    def wait_for_metric_delta(
+        self,
+        metric_name: str,
+        *,
+        component: str,
+        baseline: float,
+        min_delta: float = 1.0,
+        timeout: float = 15.0,
+        extra_labels: dict[str, str] | None = None,
+    ) -> tuple[float, bool]:
+        if metric_name in self.delta_results:
+            return self.delta_results[metric_name]
+        return baseline, False
 
 
 class TriggerHelpersTest(unittest.TestCase):
@@ -122,6 +170,57 @@ class TriggerHelpersTest(unittest.TestCase):
         self.assertEqual(hex_spans[0]["trace_id"], tid_hex)
         self.assertEqual(hex_spans[0]["parent_span_id"], "")
         self.assertFalse(hex_spans[0]["is_error"])
+
+
+class VerifierNegativePathsTest(unittest.TestCase):
+    def test_late_resident_fails_without_late_span_metric(self) -> None:
+        fake = FakeLabClient(
+            delta_results={
+                "otelcol_processor_tail_sampling_global_count_traces_sampled_total": (1.0, True),
+                "otelcol_processor_tail_sampling_sampling_late_span_age_seconds_count": (0.0, False),
+            },
+            tempo_spans=[],
+        )
+        with mock.patch("trigger.time.sleep"), mock.patch("trigger._sleep_until"):
+            res = trigger.run_late_resident(fake, 4318, "run1")
+        self.assertEqual(res.status, "FAIL")
+        self.assertIn("late_span_age_count +0", res.metric_proof)
+
+    def test_late_displaced_fails_when_initial_rejection_times_out(self) -> None:
+        fake = FakeLabClient(
+            delta_results={
+                "otelcol_processor_tail_sampling_global_count_traces_sampled_total": (0.0, False),
+            }
+        )
+        with mock.patch("trigger.time.sleep"), mock.patch("trigger._sleep_until"):
+            res = trigger.run_late_displaced(fake, 4319, "run1")
+        self.assertEqual(res.status, "FAIL")
+        self.assertIn("timeout waiting for initial NotSampled", res.metric_proof)
+        self.assertNotIn("payment-worker", fake.sent_services)
+
+    def test_late_cached_fails_when_initial_rejection_times_out(self) -> None:
+        fake = FakeLabClient(
+            delta_results={
+                "otelcol_processor_tail_sampling_global_count_traces_sampled_total": (0.0, False),
+            }
+        )
+        with mock.patch("trigger.time.sleep"), mock.patch("trigger._sleep_until"):
+            res = trigger.run_late_cached(fake, 4320, "run1")
+        self.assertEqual(res.status, "FAIL")
+        self.assertIn("timeout waiting for initial NotSampled", res.metric_proof)
+        self.assertNotIn("payment-worker", fake.sent_services)
+
+    def test_early_eviction_fails_on_single_unrelated_eviction(self) -> None:
+        fake = FakeLabClient(
+            delta_results={
+                "otelcol_processor_tail_sampling_sampling_trace_dropped_too_early_total": (1.0, False),
+            },
+            tempo_spans=[],
+        )
+        with mock.patch("trigger.time.sleep"), mock.patch("trigger._sleep_until"):
+            res = trigger.run_early_eviction(fake, 4322, "run1")
+        self.assertEqual(res.status, "FAIL")
+        self.assertIn("dropped_too_early +1", res.metric_proof)
 
 
 if __name__ == "__main__":
