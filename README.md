@@ -69,6 +69,7 @@ Every lab is built so a first-time learner can clone and run it locally with zer
 |---|---|---|---|---|
 | Bonus 01 | Alerting Fundamentals (UI) | Beginner | [bonus-01-grafana-alerting-101-ui-guide](labs/bonus-01-grafana-alerting-101-ui-guide) | Ready |
 | Bonus 02 | Multi-Channel Alerting & Troubleshooting | Beginner-Intermediate | [bonus-02-grafana-alerting-102-multi-channel](labs/bonus-02-grafana-alerting-102-multi-channel) | Ready |
+| Bonus 03 | Alloy Tail Sampling & Late-Arriving Spans | Intermediate-Production | [bonus-03-alloy-tail-sampling-late-spans](labs/bonus-03-alloy-tail-sampling-late-spans) | Ready |
 
 ## Reusable Production Templates
 

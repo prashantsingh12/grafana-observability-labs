@@ -1,0 +1,10 @@
+global:
+  # NOTE: 1s scrape interval is strictly for this local sub-10s tail-sampling lab
+  # so every decision window transition is captured cleanly. Production uses 15s-30s.
+  scrape_interval: 1s
+  evaluation_interval: 1s
+
+scrape_configs:
+  - job_name: alloy
+    static_configs:
+      - targets: ["alloy:12345"]

@@ -1,0 +1,65 @@
+volumes:
+  tempo-data:
+  prometheus-data:
+
+services:
+  tempo:
+    image: grafana/tempo:2.7.1
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./tempo.yml:/etc/tempo.yaml:ro
+      - tempo-data:/var/tempo
+    ports:
+      # Only expose Tempo's query port; Alloy owns the OTLP ingest ports.
+      - "127.0.0.1:${TEMPO_PORT:-3200}:3200"
+
+  alloy:
+    image: grafana/alloy:v1.10.2
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    volumes:
+      - ./config.alloy:/etc/alloy/config.alloy:ro
+    ports:
+      - "127.0.0.1:${ALLOY_PORT:-12345}:12345"
+      - "127.0.0.1:${OTLP_BASELINE_PORT:-4318}:4318"
+      - "127.0.0.1:${OTLP_NO_CACHE_PORT:-4319}:4319"
+      - "127.0.0.1:${OTLP_WITH_CACHE_PORT:-4320}:4320"
+      - "127.0.0.1:${OTLP_TUNED_PORT:-4321}:4321"
+      - "127.0.0.1:${OTLP_EVICT_PORT:-4322}:4322"
+    depends_on:
+      - tempo
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    depends_on:
+      - alloy
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    # NOTE: Anonymous Admin is strictly for local sandbox learning.
+    # Always set GF_AUTH_ANONYMOUS_ENABLED=false in production!
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: "Admin"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_USERS_DEFAULT_THEME: "dark"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: "/var/lib/grafana/dashboards/tail-sampling-late-spans.json"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    depends_on:
+      - prometheus
+      - tempo

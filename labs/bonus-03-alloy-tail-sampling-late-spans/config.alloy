@@ -1,0 +1,205 @@
+// Bonus Lab 3: When Tail Sampling Fails — Late-Arriving Error Spans in Grafana Alloy
+// Requires Grafana Alloy v1.10.2+ for decision_cache.non_sampled_cache_size support.
+// IMPORTANT: decision_cache is an object-valued attribute (`=`), NOT a nested block.
+
+// ---------------------------------------------------------------------------
+// 1. BASELINE (:4318) — decision_wait=5s, num_traces=50000, no decision_cache
+//    Used by Scenario 1 (on-time error -> 2 spans) and Scenario 2 (late error
+//    while NotSampled stub is still resident in idToTrace -> 0 spans).
+// ---------------------------------------------------------------------------
+otelcol.receiver.otlp "baseline" {
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+
+  output {
+    traces = [otelcol.processor.tail_sampling.baseline.input]
+  }
+}
+
+otelcol.processor.tail_sampling "baseline" {
+  decision_wait               = "5s"
+  num_traces                  = 50000
+  expected_new_traces_per_sec = 50
+
+  policy {
+    name = "errors-only"
+    type = "status_code"
+
+    status_code {
+      status_codes = ["ERROR"]
+    }
+  }
+
+  output {
+    traces = [otelcol.processor.batch.tempo.input]
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 2. NO_CACHE (:4319) — decision_wait=5s, num_traces=10, no decision_cache
+//    Scenario 3: Rollover evicts NotSampled stub -> late ERROR span arrives as
+//    an unfamiliar trace_id -> kept alone as a 1-span ORPHAN trace.
+// ---------------------------------------------------------------------------
+otelcol.receiver.otlp "no_cache" {
+  http {
+    endpoint = "0.0.0.0:4319"
+  }
+
+  output {
+    traces = [otelcol.processor.tail_sampling.no_cache.input]
+  }
+}
+
+otelcol.processor.tail_sampling "no_cache" {
+  decision_wait               = "5s"
+  num_traces                  = 10
+  expected_new_traces_per_sec = 10
+
+  policy {
+    name = "errors-only"
+    type = "status_code"
+
+    status_code {
+      status_codes = ["ERROR"]
+    }
+  }
+
+  output {
+    traces = [otelcol.processor.batch.tempo.input]
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 3. WITH_CACHE (:4320) — decision_wait=5s, num_traces=10, decision_cache ON
+//    Scenario 4: Even after num_traces rolls over, non_sampled_cache_size=1000
+//    remembers the rejection -> late ERROR span hits cache and is dropped.
+// ---------------------------------------------------------------------------
+otelcol.receiver.otlp "with_cache" {
+  http {
+    endpoint = "0.0.0.0:4320"
+  }
+
+  output {
+    traces = [otelcol.processor.tail_sampling.with_cache.input]
+  }
+}
+
+otelcol.processor.tail_sampling "with_cache" {
+  decision_wait               = "5s"
+  num_traces                  = 10
+  expected_new_traces_per_sec = 10
+
+  decision_cache = {
+    sampled_cache_size     = 1000,
+    non_sampled_cache_size = 1000,
+  }
+
+  policy {
+    name = "errors-only"
+    type = "status_code"
+
+    status_code {
+      status_codes = ["ERROR"]
+    }
+  }
+
+  output {
+    traces = [otelcol.processor.batch.tempo.input]
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 4. TUNED_WAIT (:4321) — decision_wait=12s, num_traces=50000, cache ON
+//    Scenario 5: Window covers the 8.5s arrival delay -> COMPLETE 2-span trace.
+// ---------------------------------------------------------------------------
+otelcol.receiver.otlp "tuned_wait" {
+  http {
+    endpoint = "0.0.0.0:4321"
+  }
+
+  output {
+    traces = [otelcol.processor.tail_sampling.tuned_wait.input]
+  }
+}
+
+otelcol.processor.tail_sampling "tuned_wait" {
+  decision_wait               = "12s"
+  num_traces                  = 50000
+  expected_new_traces_per_sec = 50
+
+  decision_cache = {
+    sampled_cache_size     = 1000,
+    non_sampled_cache_size = 1000,
+  }
+
+  policy {
+    name = "errors-only"
+    type = "status_code"
+
+    status_code {
+      status_codes = ["ERROR"]
+    }
+  }
+
+  output {
+    traces = [otelcol.processor.batch.tempo.input]
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 5. EARLY_EVICTION (:4322) — decision_wait=12s, num_traces=2, no cache
+//    Scenario 6: Increasing decision_wait without sizing num_traces causes
+//    premature eviction — even an ON-TIME error trace is dropped!
+// ---------------------------------------------------------------------------
+otelcol.receiver.otlp "early_eviction" {
+  http {
+    endpoint = "0.0.0.0:4322"
+  }
+
+  output {
+    traces = [otelcol.processor.tail_sampling.early_eviction.input]
+  }
+}
+
+otelcol.processor.tail_sampling "early_eviction" {
+  decision_wait               = "12s"
+  num_traces                  = 2
+  expected_new_traces_per_sec = 10
+
+  policy {
+    name = "errors-only"
+    type = "status_code"
+
+    status_code {
+      status_codes = ["ERROR"]
+    }
+  }
+
+  output {
+    traces = [otelcol.processor.batch.tempo.input]
+  }
+}
+
+// ---------------------------------------------------------------------------
+// SHARED BATCH + TEMPO EXPORTER
+// Each scenario generates unique trace IDs, so Tempo never merges traces
+// across pipelines.
+// ---------------------------------------------------------------------------
+otelcol.processor.batch "tempo" {
+  timeout = "200ms"
+
+  output {
+    traces = [otelcol.exporter.otlp.tempo.input]
+  }
+}
+
+otelcol.exporter.otlp "tempo" {
+  client {
+    endpoint = "tempo:4317"
+
+    tls {
+      insecure = true
+    }
+  }
+}

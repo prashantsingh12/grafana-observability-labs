@@ -1,0 +1,159 @@
+{
+  "uid": "bonus03-tail-sampling-late-spans",
+  "title": "Bonus Lab 3: Alloy Tail Sampling & Late-Arriving Error Spans",
+  "tags": ["bonus-03", "alloy", "tempo", "tail-sampling"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "2s",
+  "time": {
+    "from": "now-10m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "Quick Guide: Tail Sampling Late-Span Lab",
+      "gridPos": { "h": 4, "w": 24, "x": 0, "y": 0 },
+      "options": {
+        "mode": "markdown",
+        "content": "**5 isolated Alloy `v1.10.2` tail-sampling pipelines** (default Alloy metrics `:12345`, Tempo `:3200`, Prometheus `:9090`, OTLP HTTP `:4318–4322`).\n\n**Run all 6 scenarios:** `python trigger.py --scenario all`  |  **Run one:** `python trigger.py --scenario late-displaced`  |  Then open **Explore → Tempo** and paste the printed Target Trace ID to inspect complete vs. orphan traces."
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Traces Held in Memory (idToTrace)",
+      "description": "Notice how pipelines WITHOUT non_sampled_cache retain NotSampled stubs in memory until num_traces rolls over.",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "otelcol_processor_tail_sampling_sampling_traces_on_memory",
+          "legendFormat": "{{component_id}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": { "lineWidth": 2, "fillOpacity": 10 }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "multi" }
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Global Sampling Decisions (Kept vs. Dropped)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (component_id, sampled) (otelcol_processor_tail_sampling_global_count_traces_sampled_total)",
+          "legendFormat": "{{component_id}} (sampled={{sampled}})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": { "lineWidth": 2, "fillOpacity": 8 }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "multi" }
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Early Releases from Decision Cache (Spans)",
+      "description": "Increments on with_cache when the late ERROR span hits non_sampled_cache_size and is immediately dropped.",
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (component_id, sampled) (otelcol_processor_tail_sampling_early_releases_from_cache_decision_total)",
+          "legendFormat": "{{component_id}} (sampled={{sampled}})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": { "lineWidth": 2, "fillOpacity": 12 }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "multi" }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Traces Dropped Too Early (Memory Eviction)",
+      "description": "Spikes on early_eviction when num_traces=2 cannot hold traces across decision_wait=12s.",
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (component_id) (otelcol_processor_tail_sampling_sampling_trace_dropped_too_early_total)",
+          "legendFormat": "{{component_id}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": { "lineWidth": 2, "fillOpacity": 12 }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "multi" }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "New Trace IDs Received (Total)",
+      "description": "When no_cache forgets a trace_id, the late ERROR span counts as an extra brand-new trace ID.",
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (component_id) (otelcol_processor_tail_sampling_new_trace_id_received_total)",
+          "legendFormat": "{{component_id}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": { "lineWidth": 2, "fillOpacity": 8 }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "multi" }
+      }
+    }
+  ]
+}
